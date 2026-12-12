@@ -4,7 +4,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"syscall"
 )
 
 // FS is the slice of the filesystem the collectors need. Tests provide a
@@ -24,15 +23,6 @@ func (OSFS) ReadFile(name string) ([]byte, error) { return os.ReadFile(name) }
 
 // Glob expands a pattern.
 func (OSFS) Glob(pattern string) ([]string, error) { return filepath.Glob(pattern) }
-
-// Statfs returns the total and available bytes of the filesystem at path.
-func (OSFS) Statfs(path string) (uint64, uint64, error) {
-	var st syscall.Statfs_t
-	if err := syscall.Statfs(path, &st); err != nil {
-		return 0, 0, err
-	}
-	return st.Blocks * uint64(st.Bsize), st.Bavail * uint64(st.Bsize), nil
-}
 
 // Stat reports whether path exists.
 func (OSFS) Stat(name string) (bool, error) {
