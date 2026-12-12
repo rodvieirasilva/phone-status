@@ -1,0 +1,58 @@
+version: 2
+
+project_name: phone-status
+
+before:
+  hooks:
+    - go mod tidy
+
+builds:
+  - id: phone-status
+    main: ./cmd/phone-status
+    binary: phone-status
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - linux
+      - darwin
+      - windows
+    goarch:
+      - amd64
+      - arm64
+    ldflags:
+      - -s -w
+      - -X github.com/rodvieirasilva/phone-status/internal/build.Version={{ .Version }}
+      - -X github.com/rodvieirasilva/phone-status/internal/build.Commit={{ .ShortCommit }}
+      - -X github.com/rodvieirasilva/phone-status/internal/build.Date={{ .CommitDate }}
+
+archives:
+  - id: default
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    files:
+      - README.md
+      - LICENSE
+      - skills/phone-status/SKILL.md
+
+checksum:
+  name_template: "{{ .ProjectName }}_{{ .Version }}_checksums.txt"
+
+snapshot:
+  version_template: "{{ incpatch .Version }}-next"
+
+changelog:
+  sort: asc
+  filters:
+    exclude:
+      - "^docs:"
+      - "^test:"
+      - "^chore:"
+
+release:
+  github:
+    owner: rodvieirasilva
+    name: phone-status
+  draft: false
+  prerelease: auto

@@ -1,0 +1,38 @@
+phone-status - Android/Linux phone stats, services and update checks
+
+Usage:
+  phone-status [command] [flags]
+
+Commands:
+  stats       One-shot stats snapshot (default)
+  services    Check configured TCP services
+  updates     Check configured apps for new releases
+  update      Update phone-status itself
+  serve       Serve stats over HTTP (Glance-compatible /stats)
+  config      Show or create the config file
+  version     Print version information
+  completion  Print shell completion (bash|zsh|fish)
+
+Global flags:
+  --config <path>     Config file (default: $XDG_CONFIG_HOME/phone-status/config.toml)
+  --format text|json  Output format
+  --json              Shorthand for --format json
+  -q, --quiet         Quieter output
+  -v, --verbose       Verbose output
+  --debug             Debug output
+  --no-color          Disable colors
+  --no-update-check   Skip the startup update check
+  -h, --help          Show this help
+  -V, --version       Print version
+
+Environment:
+  PHONE_STATUS_CONFIG           Config file path
+  PHONE_STATUS_ADDR             HTTP listen address (serve)
+  PHONE_STATUS_FORMAT           text|json
+  PHONE_STATUS_COLOR            auto|always|never
+  PHONE_STATUS_UPDATE_REPO      GitHub repo used for self updates
+  PHONE_STATUS_NO_UPDATE_CHECK  Disable update checks
+  GITHUB_TOKEN                  Raises the GitHub API rate limit
+  NO_COLOR                      Disable colors
+
+Run "phone-status <command> -h" for command flags.

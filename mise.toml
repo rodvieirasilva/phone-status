@@ -1,0 +1,48 @@
+[tools]
+go = "latest"
+gitleaks = "latest"
+"npm:jscpd" = "latest"
+goreleaser = "latest"
+
+[tasks.build]
+description = "Build an optimized binary into dist/"
+run = "go build -trimpath -ldflags '-s -w' -o dist/phone-status ./cmd/phone-status"
+
+[tasks.lint]
+description = "Check formatting and run go vet"
+run = [
+  "test -z \"$(gofmt -l .)\"",
+  "go vet ./...",
+]
+
+[tasks.format]
+description = "Format Go code"
+run = "gofmt -w ."
+
+[tasks.test]
+description = "Run unit and integration tests"
+run = "go test -race -coverprofile=coverage.out -covermode=atomic ./..."
+
+[tasks.cover]
+description = "Enforce the 80% coverage minimum"
+run = "./scripts/check-coverage.sh"
+
+[tasks."test:e2e"]
+description = "Run black-box CLI tests against the compiled binary"
+run = "go test -tags=e2e ./tests/"
+
+[tasks.dupes]
+description = "Find duplicated code"
+run = "jscpd --config .jscpd.json ."
+
+[tasks.secrets]
+description = "Scan git history and the workspace for secrets"
+run = "gitleaks git --no-banner --redact"
+
+[tasks.media]
+description = "Record the demo GIF with vhs"
+run = "vhs docs/demo.tape"
+
+[tasks.check]
+description = "Run every pre-commit/CI check"
+depends = ["lint", "test", "cover", "test:e2e", "dupes", "secrets"]

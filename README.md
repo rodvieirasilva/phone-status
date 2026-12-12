@@ -1,0 +1,140 @@
+# phone-status
+
+[![ci](https://github.com/rodvieirasilva/phone-status/actions/workflows/ci.yml/badge.svg)](https://github.com/rodvieirasilva/phone-status/actions/workflows/ci.yml)
+
+One small Go binary that reports the health of an Android phone turned home
+server (or any Linux box): battery, CPU, load, memory, disk, Wi-Fi, TCP
+services and pending app updates - as human-readable text or stable JSON.
+
+It started life as `scripts/phone/phone-stats.go` in
+[setup-motg8power](https://github.com/rodvieirasilva/setup-motg8power) and is now
+a standalone, configurable CLI with its own release cycle and self-update.
+
+## Install
+
+From a release (Linux/macOS/Windows, amd64/arm64):
+
+```bash
+# pick the asset for your platform from
+# https://github.com/rodvieirasilva/phone-status/releases
+curl -fsSL https://github.com/rodvieirasilva/phone-status/releases/latest/download/phone-status_<version>_linux_arm64.tar.gz | tar xz
+install -m 755 phone-status ~/.local/bin/
+```
+
+Or with Go:
+
+```bash
+go install github.com/rodvieirasilva/phone-status/cmd/phone-status@latest
+```
+
+On the Moto G8 Power it runs from `/data/adb/glance` and is deployed by
+`setup-motg8power` (`mise run glance-build` / `glance-install`).
+
+## Usage
+
+```bash
+phone-status                 # snapshot (same as: phone-status stats)
+phone-status stats --json    # stable machine-readable output
+phone-status stats --watch 2s
+phone-status services        # TCP probe of configured ports
+phone-status updates         # app + self release checks
+phone-status update --check  # is a newer phone-status available?
+phone-status update          # self-update (SHA-256 verified)
+phone-status serve           # HTTP server, Glance-compatible /stats
+phone-status config --init   # write the default config file
+phone-status version --json
+phone-status completion bash
+```
+
+Exit codes: `0` success, `1` runtime error, `2` invalid usage.
+
+### JSON contract
+
+`stats --json` keeps the field names used by the Glance dashboard
+(`battery.percent`, `cpu.temp`, `load.percent`, ...). They are a stable
+contract - see `internal/stats/types.go`.
+
+## Configuration
+
+The config file is TOML, loaded from
+`$XDG_CONFIG_HOME/phone-status/config.toml` (or `--config`, or
+`$PHONE_STATUS_CONFIG`). Precedence: **flags > environment > config file >
+defaults**.
+
+```toml
+[server]
+addr = "127.0.0.1:8089"
+# update_command = ["su", "u0_a278", "/data/data/com.termux/files/home/bin/update-all.sh"]
+
+[stats]
+battery_path = "/sys/class/power_supply/battery"
+disk_path = "/data"
+wifi_interface = "wlan0"
+
+[health]
+cpu_warn = 70.0
+cpu_hot = 80.0
+memory_warn = 85
+memory_hot = 95
+
+[[services]]
+name = "SSH"
+host = "127.0.0.1"
+port = 22
+
+[[checks]]
+name = "Glance"
+repo = "glanceapp/glance"
+version_file = "/data/adb/glance/VERSION"
+
+[update]
+enabled = true
+repo = "rodvieirasilva/phone-status"
+check_interval = "30m"
+```
+
+`phone-status config --init` writes every option with its default, and
+`phone-status config` prints the resolved configuration.
+
+Environment variables: `PHONE_STATUS_CONFIG`, `PHONE_STATUS_ADDR`,
+`PHONE_STATUS_FORMAT`, `PHONE_STATUS_COLOR`, `PHONE_STATUS_UPDATE_REPO`,
+`PHONE_STATUS_NO_UPDATE_CHECK`, `GITHUB_TOKEN` (higher API rate limit) and
+`NO_COLOR`.
+
+## HTTP server
+
+`phone-status serve` exposes:
+
+| Route | What |
+| --- | --- |
+| `/stats` | full snapshot (stats + services + cached updates) |
+| `/health` | health summary |
+| `/update` | POST: runs `server.update_command` (optional) |
+| `/update/status` | text status + tail of the update log |
+
+The `/stats` payload is a drop-in replacement for the old `phone-stats`
+endpoint consumed by Glance.
+
+## Development
+
+Requires [mise](https://mise.jdx.dev/).
+
+```bash
+mise run build       # optimized binary in dist/
+mise run format      # gofmt
+mise run lint        # gofmt check + go vet
+mise run test        # unit + integration tests
+mise run cover       # enforce >= 80% coverage
+mise run test:e2e    # black-box tests of the compiled CLI
+mise run dupes       # jscpd
+mise run secrets     # gitleaks
+mise run check       # everything
+mise run media       # record docs/demo.gif with vhs (needs vhs)
+```
+
+See [AGENTS.md](AGENTS.md) for the conventions and [RELEASE.md](RELEASE.md) for
+the release process.
+
+## License
+
+MIT - see [LICENSE](LICENSE).

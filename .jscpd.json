@@ -1,0 +1,8 @@
+{
+  "threshold": 10,
+  "minLines": 5,
+  "minTokens": 50,
+  "format": ["go"],
+  "ignore": ["**/*_test.go", "**/completions/**", "coverage.out", "dist/**"],
+  "reporters": ["console"]
+}

@@ -1,0 +1,11 @@
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Placeholder values only in examples and docs"
+paths = [
+  '''phone-status\.example\.toml$''',
+  '''README\.md$''',
+  '''AGENTS\.md$''',
+  '''RELEASE\.md$''',
+]

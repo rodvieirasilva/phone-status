@@ -1,0 +1,111 @@
+[server]
+  addr = "127.0.0.1:8089"
+  update_user = ""
+  update_log = "/data/adb/glance/update.log"
+
+[stats]
+  battery_path = "/sys/class/power_supply/battery"
+  disk_path = "/data"
+  wifi_interface = "wlan0"
+  thermal_glob = "/sys/class/thermal/thermal_zone*"
+  service_timeout = "300ms"
+
+[health]
+  cpu_warn = 70.0
+  cpu_hot = 80.0
+  battery_warn = 40.0
+  battery_hot = 45.0
+  load_warn = 100
+  load_hot = 150
+  memory_warn = 85
+  memory_hot = 95
+  disk_warn = 85
+  disk_hot = 95
+
+[[services]]
+  name = "SSH"
+  host = "127.0.0.1"
+  port = 22
+
+[[services]]
+  name = "Termux SSH"
+  host = "127.0.0.1"
+  port = 8022
+
+[[services]]
+  name = "DNS"
+  host = "127.0.0.1"
+  port = 53
+
+[[services]]
+  name = "Caddy HTTP"
+  host = "127.0.0.1"
+  port = 80
+
+[[services]]
+  name = "Caddy HTTPS"
+  host = "127.0.0.1"
+  port = 443
+
+[[services]]
+  name = "AdGuard UI"
+  host = "127.0.0.1"
+  port = 3000
+
+[[services]]
+  name = "waxum"
+  host = "127.0.0.1"
+  port = 3451
+
+[[services]]
+  name = "telegram-mcp"
+  host = "127.0.0.1"
+  port = 8765
+
+[[services]]
+  name = "Glance"
+  host = "127.0.0.1"
+  port = 8085
+
+[[checks]]
+  name = "AdGuard Home"
+  repo = "AdguardTeam/AdGuardHome"
+  version_file = ""
+  command = ["/data/adb/adguardhome/AdGuardHome", "--version"]
+
+[[checks]]
+  name = "Caddy"
+  repo = "caddyserver/caddy"
+  version_file = ""
+  command = ["/data/adb/caddy/caddy", "version"]
+
+[[checks]]
+  name = "Glance"
+  repo = "glanceapp/glance"
+  version_file = "/data/adb/glance/VERSION"
+
+[[checks]]
+  name = "waxum"
+  repo = "imtaqin/waxum"
+  version_file = "/data/adb/waxum/VERSION"
+
+[[checks]]
+  name = "telegram-mcp"
+  repo = "chigwell/telegram-mcp"
+  version_file = "/data/data/com.termux/files/home/telegram-mcp/pyproject.toml"
+
+[[checks]]
+  name = "Magisk"
+  repo = "topjohnwu/Magisk"
+  version_file = ""
+  command = ["/system/xbin/magisk", "-v"]
+
+[update]
+  enabled = true
+  repo = "rodvieirasilva/phone-status"
+  check_interval = "30m0s"
+  timeout = "8s"
+
+[output]
+  format = "text"
+  color = "auto"
