@@ -160,6 +160,71 @@ func TestServerUpdateCommandRuns(t *testing.T) {
 	}
 }
 
+func TestUpdateCompletionNotify(t *testing.T) {
+	logPath := filepath.Join(t.TempDir(), "update.log")
+	wsrv, calls := fakeWaxum(t)
+	cfg := config.Defaults()
+	cfg.Update.Enabled = false
+	cfg.Server.UpdateLog = logPath
+	cfg.Server.UpdateCommand = []string{"sh", "-c", "exit 3"}
+	cfg.Waxum.URL = wsrv.URL
+	cfg.Waxum.Session = "home"
+	cfg.Waxum.Group = groupJID
+	cfg.Waxum.Timeout = config.Duration(time.Second)
+	cfg.Alerts.NotifyUpdate = config.NotifyAlways
+	cfg.Alerts.Channels = []config.Channel{{Type: config.ChannelWaxum}}
+	app, _, _ := newTestApp(t, "")
+	s := newServer(cfg, app)
+
+	rec := httptest.NewRecorder()
+	s.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/update", nil))
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("code=%d", rec.Code)
+	}
+	select {
+	case call := <-calls:
+		if !strings.Contains(call.Body["text"], "failed (exit 3)") {
+			t.Fatalf("notification: %v", call.Body)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("no completion notification")
+	}
+
+	rec = httptest.NewRecorder()
+	s.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/update/status", nil))
+	if !strings.Contains(rec.Body.String(), "exit 3") {
+		t.Fatalf("status: %q", rec.Body.String())
+	}
+	rec = httptest.NewRecorder()
+	s.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/stats", nil))
+	if !strings.Contains(rec.Body.String(), `"updater":{"running":false`) {
+		t.Fatalf("stats: %s", rec.Body.String())
+	}
+
+	// failure mode stays quiet on success
+	cfg.Alerts.NotifyUpdate = config.NotifyFailure
+	cfg.Server.UpdateCommand = []string{"sh", "-c", "true"}
+	s = newServer(cfg, app)
+	s.Handler().ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/update", nil))
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		rec = httptest.NewRecorder()
+		s.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/update/status", nil))
+		if strings.Contains(rec.Body.String(), "exit 0") {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("successful update did not finish")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	select {
+	case call := <-calls:
+		t.Fatalf("failure mode must stay quiet on success: %+v", call)
+	case <-time.After(100 * time.Millisecond):
+	}
+}
+
 func testArchive(t *testing.T) []byte {
 	t.Helper()
 	var buf bytes.Buffer

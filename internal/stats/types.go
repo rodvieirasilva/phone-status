@@ -72,7 +72,9 @@ type Service struct {
 
 // Snapshot is the complete stats payload.
 type Snapshot struct {
-	Time     string    `json:"time"`
+	Time string `json:"time"`
+	// Updates and Updater are filled by the HTTP server (release checks and
+	// the /update run), not by the collector.
 	Battery  Battery   `json:"battery"`
 	CPU      CPU       `json:"cpu"`
 	Uptime   Uptime    `json:"uptime"`
@@ -82,5 +84,6 @@ type Snapshot struct {
 	Net      Net       `json:"net"`
 	Services []Service `json:"services"`
 	Updates  any       `json:"updates,omitempty"`
+	Updater  any       `json:"updater,omitempty"`
 	Health   Health    `json:"health"`
 }

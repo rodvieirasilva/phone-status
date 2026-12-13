@@ -140,6 +140,7 @@
   quiet_start = "23:00"    # no alerts in this window (may wrap midnight)
   quiet_end = "07:00"
   cooldown = "6h0m0s"      # minimum gap between repeats while still low
+  notify_update = "never" # never | failure | always - report /update runs
   message = "🔋 Battery low: {battery}% ({status})\n{health}\n{host} · {time}"
 
 # Where alerts go. Each channel has a type and its own details; repeat the

@@ -71,6 +71,11 @@ func (c Config) Validate() error {
 	if c.Alerts.Cooldown < 0 {
 		errs = append(errs, "alerts.cooldown must not be negative")
 	}
+	switch c.Alerts.NotifyUpdate {
+	case "", NotifyNever, NotifyFailure, NotifyAlways:
+	default:
+		errs = append(errs, fmt.Sprintf(`alerts.notify_update must be %q, %q or %q`, NotifyNever, NotifyFailure, NotifyAlways))
+	}
 	for name, v := range map[string]string{"alerts.quiet_start": c.Alerts.QuietStart, "alerts.quiet_end": c.Alerts.QuietEnd} {
 		if v == "" {
 			continue

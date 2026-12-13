@@ -3,6 +3,8 @@ package cli
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http"
 	"os"
 	"os/exec"
@@ -10,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/rodvieirasilva/phone-status/internal/alerts"
 	"github.com/rodvieirasilva/phone-status/internal/config"
 	"github.com/rodvieirasilva/phone-status/internal/services"
 	"github.com/rodvieirasilva/phone-status/internal/stats"
@@ -31,6 +34,8 @@ type server struct {
 	updRefreshing bool
 	updRunning    bool
 	updStarted    time.Time
+	updFinished   time.Time
+	updExit       int
 	handled       map[string]time.Time // waxum message ids already acted on
 	cursor        string               // newest group message seen by the poller
 }
@@ -64,6 +69,7 @@ func (s *server) snapshot(withUpdates bool) stats.Snapshot {
 	if withUpdates {
 		snap.Updates = s.updates()
 	}
+	snap.Updater = s.updaterView()
 	return snap
 }
 
@@ -169,15 +175,80 @@ func (s *server) handleUpdate(w http.ResponseWriter, r *http.Request) {
 	s.mu.Unlock()
 
 	go func() {
-		_ = cmd.Wait()
+		err := cmd.Wait()
 		logFile.Close()
+		code := 0
+		if err != nil {
+			code = -1
+			var exit *exec.ExitError
+			if errors.As(err, &exit) {
+				code = exit.ExitCode()
+			}
+		}
 		s.mu.Lock()
 		s.updRunning = false
+		s.updExit = code
+		s.updFinished = time.Now()
 		s.updApps = nil
 		s.updAt = time.Time{}
+		elapsed := s.updFinished.Sub(s.updStarted)
 		s.mu.Unlock()
+		s.notifyUpdateDone(code, elapsed)
 	}()
 	http.Redirect(w, r, "/update/status", http.StatusSeeOther)
+}
+
+// updaterView is the /update state exposed in /stats for the dashboard.
+type updaterView struct {
+	Running  bool   `json:"running"`
+	State    string `json:"state"`
+	Started  string `json:"started,omitempty"`
+	Finished string `json:"finished,omitempty"`
+	ExitCode int    `json:"exit_code"`
+	Duration string `json:"duration,omitempty"`
+}
+
+func (s *server) updaterView() updaterView {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	v := updaterView{Running: s.updRunning, ExitCode: s.updExit}
+	if !s.updStarted.IsZero() {
+		v.Started = s.updStarted.Format("15:04:05")
+	}
+	switch {
+	case s.updRunning:
+		v.State = "running since " + v.Started
+	case !s.updFinished.IsZero():
+		v.Finished = s.updFinished.Format("15:04:05")
+		v.Duration = s.updFinished.Sub(s.updStarted).Round(time.Second).String()
+		v.State = fmt.Sprintf("finished %s in %s (exit %d)", v.Finished, v.Duration, v.ExitCode)
+	default:
+		v.State = "idle"
+	}
+	return v
+}
+
+// notifyUpdateDone reports the /update result through the alert channels,
+// as configured by alerts.notify_update.
+func (s *server) notifyUpdateDone(exit int, elapsed time.Duration) {
+	switch s.cfg.Alerts.NotifyUpdate {
+	case config.NotifyAlways:
+	case config.NotifyFailure:
+		if exit == 0 {
+			return
+		}
+	default:
+		return
+	}
+	result := "ok"
+	if exit != 0 {
+		result = fmt.Sprintf("failed (exit %d)", exit)
+	}
+	text := fmt.Sprintf("🔄 %s: update %s after %s",
+		alerts.DisplayName(s.cfg.Server.Name), result, elapsed.Round(time.Second))
+	if err := s.app.channelNotifier(s.cfg)(text); err != nil {
+		fmt.Fprintf(s.app.Stderr, "phone-status: update notification failed: %v\n", err)
+	}
 }
 
 func (s *server) handleUpdateStatus(w http.ResponseWriter, r *http.Request) {
@@ -190,7 +261,7 @@ func (s *server) handleUpdateStatus(w http.ResponseWriter, r *http.Request) {
 	if running {
 		_, _ = w.Write([]byte("update running since " + started.Format("15:04:05") + "\n\n"))
 	} else {
-		_, _ = w.Write([]byte("no update running\n\n"))
+		_, _ = w.Write([]byte("no update running - last: " + s.updaterView().State + "\n\n"))
 	}
 	if logPath := s.cfg.Server.UpdateLog; logPath != "" {
 		_, _ = w.Write([]byte(tailLines(logPath, 60)))

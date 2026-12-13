@@ -97,15 +97,23 @@ type Waxum struct {
 
 // Alerts configures the battery monitor and where its messages go.
 type Alerts struct {
-	Enabled    bool      `toml:"enabled"`
-	Interval   Duration  `toml:"interval"`
-	BatteryLow int       `toml:"battery_low"`
-	QuietStart string    `toml:"quiet_start"`
-	QuietEnd   string    `toml:"quiet_end"`
-	Cooldown   Duration  `toml:"cooldown"`
-	Message    string    `toml:"message"`
-	Channels   []Channel `toml:"channels"`
+	Enabled      bool      `toml:"enabled"`
+	Interval     Duration  `toml:"interval"`
+	BatteryLow   int       `toml:"battery_low"`
+	QuietStart   string    `toml:"quiet_start"`
+	QuietEnd     string    `toml:"quiet_end"`
+	Cooldown     Duration  `toml:"cooldown"`
+	Message      string    `toml:"message"`
+	NotifyUpdate string    `toml:"notify_update"`
+	Channels     []Channel `toml:"channels"`
 }
+
+// When the /update run reports its result through the alert channels.
+const (
+	NotifyNever   = "never"
+	NotifyFailure = "failure"
+	NotifyAlways  = "always"
+)
 
 // Channel delivers alert messages. Type "waxum" sends through [waxum]
 // (its details may be omitted and inherited from it); type "http" posts the

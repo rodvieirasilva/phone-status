@@ -159,6 +159,8 @@ anything that can reach the listen address - keep it on localhost/LAN.
 the battery every `alerts.interval` and, when it drops to `alerts.battery_low`,
 delivers the message to every `[[alerts.channels]]` - at most once per
 `alerts.cooldown`, never inside `alerts.quiet_start`-`alerts.quiet_end`.
+`alerts.notify_update` (`never`/`failure`/`always`) reports the end of a
+`/update` run through the same channels.
 A channel is `type = "waxum"` (details in `[alerts.channels.waxum]`:
 `url`, `session`, `chat`, optional `token`/`timeout` - all inherited from
 `[waxum]` when omitted) or `type = "http"` with `[alerts.channels.http]`

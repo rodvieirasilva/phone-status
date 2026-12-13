@@ -42,7 +42,9 @@ when `[waxum]` is configured (`url`, `session`, `group`; token from
   `cooldown`. Channels are `type = "waxum"` (details in
   `[alerts.channels.waxum]`, inherited from `[waxum]` when omitted) or
   `type = "http"` (details in `[alerts.channels.http]`: url, method, body
-  template with `{message}`).
+  template with `{message}`). `alerts.notify_update` reports `/update`
+  completion (`never`, `failure`, `always`), and `/stats` exposes the run as
+  `updater.running` / `updater.state` for the dashboard.
 - `/webhook/waxum` (waxum webhook) answers `waxum.command` (default
   `/status`) in the group with a snapshot reply - `[waxum]` is the watcher
   for that command. `waxum.command_match` is `exact` (default), `contains`
