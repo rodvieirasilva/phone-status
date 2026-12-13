@@ -84,22 +84,55 @@ port = 22
 
 [[checks]]
 name = "Glance"
+source = "github"              # where the latest version comes from
 repo = "glanceapp/glance"
 version_file = "/data/adb/glance/VERSION"
 
 [update]
 enabled = true
+source = "github"
 repo = "rodvieirasilva/phone-status"
 check_interval = "30m"
+
+[waxum]                 # WhatsApp watcher: /status and the waxum connection
+url = "http://127.0.0.1:3451"
+session = "home"
+group = "1203630...@g.us"
+command = "/status"
+command_match = "exact"     # exact | contains | regex
+
+[alerts]                # battery monitor
+enabled = true
+interval = "10m"
+battery_low = 20
+quiet_start = "23:00"   # silent at night
+quiet_end = "07:00"
+cooldown = "6h"
+
+[[alerts.channels]]    # where alerts go: type + details, repeatable
+type = "waxum"         # reuses [waxum] url/session/token/group
+
+# [[alerts.channels]]
+# type = "http"
+# [alerts.channels.http]
+# url = "https://example.com/hook"
+# body = '{"text":"{message}"}'
 ```
+
+`source` selects how the latest version is found. Only `"github"` exists today -
+it reads the latest GitHub release of `repo` - but it is validated per check
+and per self update, so other sources (HTTP/JSON, git tags, ...) can be added
+without changing the config shape.
 
 `phone-status config --init` writes every option with its default, and
 `phone-status config` prints the resolved configuration.
 
-Environment variables: `PHONE_STATUS_CONFIG`, `PHONE_STATUS_ADDR`,
+Environment variables: `PHONE_STATUS_CONFIG`, `PHONE_STATUS_NAME`, `PHONE_STATUS_ADDR`,
 `PHONE_STATUS_FORMAT`, `PHONE_STATUS_COLOR`, `PHONE_STATUS_UPDATE_REPO`,
-`PHONE_STATUS_NO_UPDATE_CHECK`, `GITHUB_TOKEN` (higher API rate limit) and
-`NO_COLOR`.
+`PHONE_STATUS_NO_UPDATE_CHECK`, `PHONE_STATUS_WAXUM_URL`,
+`PHONE_STATUS_WAXUM_TOKEN`, `PHONE_STATUS_WAXUM_SESSION`,
+`PHONE_STATUS_WAXUM_GROUP`, `PHONE_STATUS_ALERTS`, `GITHUB_TOKEN` (higher API
+rate limit) and `NO_COLOR`.
 
 ## HTTP server
 
@@ -111,6 +144,32 @@ Environment variables: `PHONE_STATUS_CONFIG`, `PHONE_STATUS_ADDR`,
 | `/health` | health summary |
 | `/update` | POST: runs `server.update_command` (optional) |
 | `/update/status` | text status + tail of the update log |
+| `/webhook/waxum` | POST: waxum events; answers `/status` in the configured group |
+
+`/stats` never waits on GitHub: release checks run in the background and the
+last result is served (the first response after startup says `checking`).
+
+`/webhook/waxum` sends a WhatsApp reply, so it is a mutating route. It is
+protected by waxum's HMAC signature when `waxum.webhook_secret` is set
+(`X-Webhook-Timestamp` + `X-Webhook-Signature`); without a secret it trusts
+anything that can reach the listen address - keep it on localhost/LAN.
+`serve` can register the webhook itself with `waxum.register_webhook = true`.
+
+`serve` also runs the battery monitor when `alerts.enabled = true`: it samples
+the battery every `alerts.interval` and, when it drops to `alerts.battery_low`,
+delivers the message to every `[[alerts.channels]]` - at most once per
+`alerts.cooldown`, never inside `alerts.quiet_start`-`alerts.quiet_end`.
+A channel is `type = "waxum"` (details in `[alerts.channels.waxum]`:
+`url`, `session`, `chat`, optional `token`/`timeout` - all inherited from
+`[waxum]` when omitted) or `type = "http"` with `[alerts.channels.http]`
+details (`url`, `method`, `body` template with `{message}`, `content_type`,
+`headers`, `timeout`).
+
+`[waxum]` itself is the inbound watcher: it holds the connection used to
+answer `/status` and to receive waxum's webhook. `command_match` decides how
+a message invokes it: `exact` (default - the whole message), `contains` (the
+command appears anywhere) or `regex` (`command` is the pattern, e.g.
+`(?i)/status\b`).
 
 The `/stats` payload is a drop-in replacement for the old `phone-stats`
 endpoint consumed by Glance.

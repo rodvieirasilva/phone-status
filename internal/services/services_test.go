@@ -34,6 +34,30 @@ func TestCheck(t *testing.T) {
 	}
 }
 
+func TestCheckRunsInParallel(t *testing.T) {
+	c := Checker{
+		Timeout: time.Second,
+		Dial: func(string, string, time.Duration) (net.Conn, error) {
+			time.Sleep(50 * time.Millisecond)
+			return nil, errors.New("connection refused")
+		},
+	}
+	targets := make([]Target, 8)
+	for i := range targets {
+		targets[i] = Target{Name: "svc", Port: 1000 + i}
+	}
+	started := time.Now()
+	res := c.Check(targets)
+	if elapsed := time.Since(started); elapsed > 250*time.Millisecond {
+		t.Fatalf("probes ran sequentially: %v", elapsed)
+	}
+	for i, r := range res {
+		if r.Up || r.Port != targets[i].Port || r.Name != "svc" {
+			t.Fatalf("result %d out of order or wrong: %+v", i, r)
+		}
+	}
+}
+
 func TestNewDefaults(t *testing.T) {
 	c := New(time.Second)
 	if c.Timeout != time.Second || c.Dial == nil {

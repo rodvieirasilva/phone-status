@@ -15,6 +15,8 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/rodvieirasilva/phone-status/internal/config"
 )
 
 func makeArchive(t *testing.T) []byte {
@@ -207,6 +209,16 @@ func TestNew(t *testing.T) {
 	u := New("o/r", time.Second)
 	if u.Repo != "o/r" || u.HTTP == nil || u.GOOS == "" || u.GOARCH == "" || u.BaseURL == "" {
 		t.Fatalf("updater: %+v", u)
+	}
+	if u.Source != config.SourceGitHub {
+		t.Fatalf("source = %q", u.Source)
+	}
+}
+
+func TestLatestUnknownSource(t *testing.T) {
+	u := Updater{Source: "gitlab", Repo: "o/r"}
+	if _, err := u.Latest(context.Background()); err == nil {
+		t.Fatal("unknown source must fail")
 	}
 }
 

@@ -18,6 +18,9 @@ func (a *App) cmdServe(args []string) int {
 	var g globalOpts
 	g.register(fs)
 	addr := fs.String("addr", "", "listen address (default from config)")
+	alertsFlag := fs.Bool("alerts", false, "send battery alerts to WhatsApp (overrides config)")
+	waxumURL := fs.String("waxum-url", "", "waxum API base URL (overrides config)")
+	waxumGroup := fs.String("waxum-group", "", "WhatsApp group JID for alerts and /status (overrides config)")
 	if ok, code := parseFlags(fs, args); !ok {
 		return code
 	}
@@ -27,6 +30,15 @@ func (a *App) cmdServe(args []string) int {
 	}
 	if *addr != "" {
 		cfg.Server.Addr = *addr
+	}
+	if wasSet(fs, "alerts") {
+		cfg.Alerts.Enabled = *alertsFlag
+	}
+	if *waxumURL != "" {
+		cfg.Waxum.URL = *waxumURL
+	}
+	if *waxumGroup != "" {
+		cfg.Waxum.Group = *waxumGroup
 	}
 	a.warnUpdate(cfg, g)
 
@@ -47,10 +59,29 @@ func (a *App) cmdServe(args []string) int {
 		_ = httpServer.Shutdown(shutdownCtx)
 	}()
 	go a.refreshUpdateCache(cfg)
+	srv.startRefresh() // warm the release-check cache for /stats and /status
+	if cfg.Waxum.RegisterWebhook {
+		go a.registerWaxumWebhook(ctx, cfg)
+	}
+	if cfg.Alerts.Enabled {
+		go a.runBatteryAlerts(ctx, cfg, srv.collector)
+	}
+	go srv.runStatusPoller(ctx)
 
 	fmt.Fprintf(a.Stderr, "phone-status: listening on %s\n", cfg.Server.Addr)
 	if err := httpServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return a.fail("%v", err)
 	}
 	return 0
+}
+
+// wasSet reports whether a flag was given explicitly on the command line.
+func wasSet(fs *flag.FlagSet, name string) bool {
+	set := false
+	fs.Visit(func(f *flag.Flag) {
+		if f.Name == name {
+			set = true
+		}
+	})
+	return set
 }

@@ -1,0 +1,69 @@
+package config
+
+import "time"
+
+// Defaults returns the built-in configuration.
+func Defaults() Config {
+	return Config{
+		Server: Server{
+			Addr:      "127.0.0.1:8089",
+			UpdateLog: "/data/adb/glance/update.log",
+		},
+		Stats: Stats{
+			BatteryPath:    "/sys/class/power_supply/battery",
+			DiskPath:       "/data",
+			WifiInterface:  "wlan0",
+			ThermalGlob:    "/sys/class/thermal/thermal_zone*",
+			ServiceTimeout: Duration(300 * time.Millisecond),
+		},
+		Health: Health{
+			CPUWarn: 70, CPUHot: 80,
+			BatteryWarn: 40, BatteryHot: 45,
+			LoadWarn: 100, LoadHot: 150,
+			MemoryWarn: 85, MemoryHot: 95,
+			DiskWarn: 85, DiskHot: 95,
+		},
+		Services: []Service{
+			{Name: "SSH", Host: "127.0.0.1", Port: 22},
+			{Name: "Termux SSH", Host: "127.0.0.1", Port: 8022},
+			{Name: "DNS", Host: "127.0.0.1", Port: 53},
+			{Name: "Caddy HTTP", Host: "127.0.0.1", Port: 80},
+			{Name: "Caddy HTTPS", Host: "127.0.0.1", Port: 443},
+			{Name: "AdGuard UI", Host: "127.0.0.1", Port: 3000},
+			{Name: "waxum", Host: "127.0.0.1", Port: 3451},
+			{Name: "telegram-mcp", Host: "127.0.0.1", Port: 8765},
+			{Name: "Glance", Host: "127.0.0.1", Port: 8085},
+		},
+		Checks: []Check{
+			{Name: "AdGuard Home", Source: SourceGitHub, Repo: "AdguardTeam/AdGuardHome", Command: []string{"/data/adb/adguardhome/AdGuardHome", "--version"}},
+			{Name: "Caddy", Source: SourceGitHub, Repo: "caddyserver/caddy", Command: []string{"/data/adb/caddy/caddy", "version"}},
+			{Name: "Glance", Source: SourceGitHub, Repo: "glanceapp/glance", VersionFile: "/data/adb/glance/VERSION"},
+			{Name: "waxum", Source: SourceGitHub, Repo: "imtaqin/waxum", VersionFile: "/data/adb/waxum/VERSION"},
+			{Name: "telegram-mcp", Source: SourceGitHub, Repo: "chigwell/telegram-mcp", VersionFile: "/data/data/com.termux/files/home/telegram-mcp/pyproject.toml"},
+			{Name: "Magisk", Source: SourceGitHub, Repo: "topjohnwu/Magisk", Command: []string{"/system/xbin/magisk", "-v"}},
+		},
+		Update: Update{
+			Enabled:       true,
+			Source:        SourceGitHub,
+			Repo:          Repo,
+			CheckInterval: Duration(30 * time.Minute),
+			Timeout:       Duration(8 * time.Second),
+		},
+		Waxum: Waxum{
+			URL:          "http://127.0.0.1:3451",
+			Command:      "/status",
+			CommandMatch: MatchExact,
+			Timeout:      Duration(8 * time.Second),
+		},
+		Alerts: Alerts{
+			Enabled:    false,
+			Interval:   Duration(10 * time.Minute),
+			BatteryLow: 20,
+			QuietStart: "23:00",
+			QuietEnd:   "07:00",
+			Cooldown:   Duration(6 * time.Hour),
+			Message:    defaultAlertMessage,
+		},
+		Output: Output{Format: "text", Color: "auto"},
+	}
+}

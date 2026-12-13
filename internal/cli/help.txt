@@ -27,11 +27,17 @@ Global flags:
 
 Environment:
   PHONE_STATUS_CONFIG           Config file path
+  PHONE_STATUS_NAME             Device display name used in messages
   PHONE_STATUS_ADDR             HTTP listen address (serve)
   PHONE_STATUS_FORMAT           text|json
   PHONE_STATUS_COLOR            auto|always|never
   PHONE_STATUS_UPDATE_REPO      GitHub repo used for self updates
   PHONE_STATUS_NO_UPDATE_CHECK  Disable update checks
+  PHONE_STATUS_WAXUM_URL        waxum API base URL
+  PHONE_STATUS_WAXUM_TOKEN      waxum API token (secret)
+  PHONE_STATUS_WAXUM_SESSION    waxum session id
+  PHONE_STATUS_WAXUM_GROUP      WhatsApp group JID for alerts and /status
+  PHONE_STATUS_ALERTS           Enable/disable battery alerts
   GITHUB_TOKEN                  Raises the GitHub API rate limit
   NO_COLOR                      Disable colors
 

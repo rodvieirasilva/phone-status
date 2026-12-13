@@ -5,6 +5,7 @@ package updates
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -19,6 +20,12 @@ import (
 type Release struct {
 	Tag string `json:"tag_name"`
 	URL string `json:"html_url"`
+}
+
+// Getter resolves the latest release of a check. Source selects the
+// implementation, so new release backends only need one case in LatestOf.
+type Getter interface {
+	LatestFor(ctx context.Context, check config.Check) (Release, error)
 }
 
 // Client queries the GitHub releases API.
@@ -75,6 +82,25 @@ func (c Client) Latest(ctx context.Context, repo string) (Release, error) {
 		return Release{}, err
 	}
 	return r, nil
+}
+
+// LatestFor implements Getter for GitHub releases.
+func (c Client) LatestFor(ctx context.Context, check config.Check) (Release, error) {
+	return c.Latest(ctx, check.Repo)
+}
+
+// LatestOf resolves a check through the getter matching its source. An empty
+// source means github, and an unknown source is an error instead of a guess.
+func LatestOf(ctx context.Context, getter Getter, check config.Check) (Release, error) {
+	switch check.Source {
+	case "", config.SourceGitHub:
+		if getter == nil {
+			return Release{}, errors.New("no release getter configured")
+		}
+		return getter.LatestFor(ctx, check)
+	default:
+		return Release{}, fmt.Errorf("unknown update source %q", check.Source)
+	}
 }
 
 // App is one check result.
@@ -190,7 +216,7 @@ func Check(ctx context.Context, client Client, checks []config.Check, resolver R
 	apps := make([]App, 0, len(checks))
 	for _, c := range checks {
 		cur := resolver.Current(c)
-		rel, err := client.Latest(ctx, c.Repo)
+		rel, err := LatestOf(ctx, client, c)
 		app := App{Name: c.Name, Current: cur}
 		if err == nil {
 			app.Latest = rel.Tag

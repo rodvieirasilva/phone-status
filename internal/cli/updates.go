@@ -39,7 +39,7 @@ func (a *App) cmdUpdates(args []string) int {
 
 	var self *selfupdate.Result
 	if *checkSelf && cfg.Update.Enabled {
-		u := a.newUpdater(cfg.Update.Repo, t)
+		u := a.newUpdater(cfg.Update.Source, cfg.Update.Repo, t)
 		if res, err := u.Check(ctx, build.Version); err == nil {
 			self = &res
 		}

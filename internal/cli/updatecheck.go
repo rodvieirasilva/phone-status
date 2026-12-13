@@ -58,7 +58,7 @@ func (a *App) refreshUpdateCache(cfg config.Config) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), cfg.Update.Timeout.Value())
 	defer cancel()
-	u := a.newUpdater(cfg.Update.Repo, cfg.Update.Timeout.Value())
+	u := a.newUpdater(cfg.Update.Source, cfg.Update.Repo, cfg.Update.Timeout.Value())
 	res, err := u.Check(ctx, build.Version)
 	if err != nil {
 		return

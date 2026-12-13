@@ -21,6 +21,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/rodvieirasilva/phone-status/internal/config"
 	"github.com/rodvieirasilva/phone-status/internal/updates"
 )
 
@@ -41,6 +42,7 @@ type Release struct {
 
 // Updater checks and applies self updates.
 type Updater struct {
+	Source    string
 	Repo      string
 	BaseURL   string
 	HTTP      *http.Client
@@ -51,9 +53,10 @@ type Updater struct {
 	UserAgent string
 }
 
-// New returns an Updater for repo.
+// New returns an Updater for repo using the GitHub release source.
 func New(repo string, timeout time.Duration) Updater {
 	return Updater{
+		Source:    config.SourceGitHub,
 		Repo:      repo,
 		BaseURL:   "https://api.github.com",
 		HTTP:      &http.Client{Timeout: timeout},
@@ -74,6 +77,11 @@ type Result struct {
 
 // Latest fetches the latest release.
 func (u Updater) Latest(ctx context.Context) (Release, error) {
+	switch u.Source {
+	case "", config.SourceGitHub:
+	default:
+		return Release{}, fmt.Errorf("unknown update source %q", u.Source)
+	}
 	base := u.BaseURL
 	if base == "" {
 		base = "https://api.github.com"

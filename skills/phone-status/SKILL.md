@@ -18,7 +18,7 @@ own release.
 | `phone-status update --check --json` | is a newer phone-status available? |
 | `phone-status update --dry-run` | resolve the asset without installing |
 | `phone-status update --yes` | install the latest release (checksum + atomic replace) |
-| `phone-status serve` | HTTP `/stats` for Glance |
+| `phone-status serve` | HTTP `/stats` for Glance, plus waxum alerts and `/status` when configured |
 | `phone-status config --json` | resolved configuration |
 | `phone-status version --json` | version, commit, build date, platform, release URL |
 
@@ -30,6 +30,23 @@ own release.
 - No secrets are needed. `GITHUB_TOKEN` only raises the GitHub API rate limit.
 - `update` verifies SHA-256 and replaces the binary atomically; use
   `--dry-run` when you only want to inspect.
+
+## WhatsApp alerts
+
+`serve` talks to a [waxum](https://github.com/imtaqin/waxum) WhatsApp gateway
+when `[waxum]` is configured (`url`, `session`, `group`; token from
+`PHONE_STATUS_WAXUM_TOKEN`):
+
+- `[alerts] enabled = true` notifies every `[[alerts.channels]]` when the
+  battery drops to `battery_low`, respecting `quiet_start`/`quiet_end` and
+  `cooldown`. Channels are `type = "waxum"` (details in
+  `[alerts.channels.waxum]`, inherited from `[waxum]` when omitted) or
+  `type = "http"` (details in `[alerts.channels.http]`: url, method, body
+  template with `{message}`).
+- `/webhook/waxum` (waxum webhook) answers `waxum.command` (default
+  `/status`) in the group with a snapshot reply - `[waxum]` is the watcher
+  for that command. `waxum.command_match` is `exact` (default), `contains`
+  or `regex` (command as the pattern).
 
 ## Example
 

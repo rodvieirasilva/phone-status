@@ -9,6 +9,7 @@ import (
 
 type globalOpts struct {
 	configPath    string
+	name          string
 	format        string
 	json          bool
 	quiet         bool
@@ -20,6 +21,7 @@ type globalOpts struct {
 
 func (g *globalOpts) register(fs *flag.FlagSet) {
 	fs.StringVar(&g.configPath, "config", "", "config file (default: $XDG_CONFIG_HOME/phone-status/config.toml)")
+	fs.StringVar(&g.name, "name", "", "device display name used in messages")
 	fs.StringVar(&g.format, "format", "", "output format: text|json")
 	fs.BoolVar(&g.json, "json", false, "shorthand for --format json")
 	fs.BoolVar(&g.quiet, "q", false, "quiet output")
@@ -53,6 +55,9 @@ func (a *App) loadConfig(g globalOpts) (config.Config, string, error) {
 		return cfg, path, err
 	}
 	config.ApplyEnv(&cfg, a.Getenv)
+	if g.name != "" {
+		cfg.Server.Name = g.name
+	}
 	if g.format != "" {
 		cfg.Output.Format = g.format
 	}

@@ -40,8 +40,9 @@ func (a *App) newUpdateClient(timeout time.Duration) updates.Client {
 	return c
 }
 
-func (a *App) newUpdater(repo string, timeout time.Duration) selfupdate.Updater {
+func (a *App) newUpdater(source, repo string, timeout time.Duration) selfupdate.Updater {
 	u := selfupdate.New(repo, timeout)
+	u.Source = source
 	if a.GitHubAPIBase != "" {
 		u.BaseURL = a.GitHubAPIBase
 	}

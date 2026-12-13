@@ -28,7 +28,7 @@ func (a *App) cmdUpdate(args []string) int {
 		return a.fail("%v", err)
 	}
 	ctx := context.Background()
-	u := a.newUpdater(cfg.Update.Repo, cfg.Update.Timeout.Value())
+	u := a.newUpdater(cfg.Update.Source, cfg.Update.Repo, cfg.Update.Timeout.Value())
 
 	if *checkOnly {
 		res, err := u.Check(ctx, build.Version)

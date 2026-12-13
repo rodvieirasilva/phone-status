@@ -133,6 +133,32 @@ func TestResolverCurrent(t *testing.T) {
 	}
 }
 
+func TestLatestOf(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/repos/o/r/releases/latest" {
+			http.NotFound(w, r)
+			return
+		}
+		_, _ = w.Write([]byte(`{"tag_name":"v1.2.3"}`))
+	}))
+	defer srv.Close()
+	client := Client{HTTP: srv.Client(), BaseURL: srv.URL}
+	ctx := context.Background()
+
+	for _, source := range []string{"", config.SourceGitHub} {
+		rel, err := LatestOf(ctx, client, config.Check{Source: source, Repo: "o/r"})
+		if err != nil || rel.Tag != "v1.2.3" {
+			t.Fatalf("source %q: %+v %v", source, rel, err)
+		}
+	}
+	if _, err := LatestOf(ctx, client, config.Check{Source: "gitlab", Repo: "o/r"}); err == nil {
+		t.Fatal("unknown source must fail")
+	}
+	if _, err := LatestOf(ctx, nil, config.Check{Repo: "o/r"}); err == nil {
+		t.Fatal("nil getter must fail")
+	}
+}
+
 func TestCheck(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {

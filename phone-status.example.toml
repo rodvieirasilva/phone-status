@@ -1,4 +1,6 @@
 [server]
+  # Display name used in WhatsApp alerts and /status replies (default: hostname).
+  name = ""
   addr = "127.0.0.1:8089"
   update_user = ""
   update_log = "/data/adb/glance/update.log"
@@ -67,44 +69,98 @@
   host = "127.0.0.1"
   port = 8085
 
+# Where the latest version of each check comes from. "github" reads the
+# latest GitHub release; it is the only source for now.
 [[checks]]
   name = "AdGuard Home"
+  source = "github"
   repo = "AdguardTeam/AdGuardHome"
   version_file = ""
   command = ["/data/adb/adguardhome/AdGuardHome", "--version"]
 
 [[checks]]
   name = "Caddy"
+  source = "github"
   repo = "caddyserver/caddy"
   version_file = ""
   command = ["/data/adb/caddy/caddy", "version"]
 
 [[checks]]
   name = "Glance"
+  source = "github"
   repo = "glanceapp/glance"
   version_file = "/data/adb/glance/VERSION"
 
 [[checks]]
   name = "waxum"
+  source = "github"
   repo = "imtaqin/waxum"
   version_file = "/data/adb/waxum/VERSION"
 
 [[checks]]
   name = "telegram-mcp"
+  source = "github"
   repo = "chigwell/telegram-mcp"
   version_file = "/data/data/com.termux/files/home/telegram-mcp/pyproject.toml"
 
 [[checks]]
   name = "Magisk"
+  source = "github"
   repo = "topjohnwu/Magisk"
   version_file = ""
   command = ["/system/xbin/magisk", "-v"]
 
 [update]
   enabled = true
+  source = "github"
   repo = "rodvieirasilva/phone-status"
   check_interval = "30m0s"
   timeout = "8s"
+
+# The waxum watcher: it listens for the /status command in the group and is
+# the connection every waxum alert channel reuses.
+# The token is a secret: prefer PHONE_STATUS_WAXUM_TOKEN over this file.
+[waxum]
+  url = "http://127.0.0.1:3451"
+  token = ""
+  session = "home"        # waxum session id
+  group = "1203630...@g.us" # group JID to watch
+  command = "/status"     # message (or regex) that triggers a status reply
+  command_match = "exact" # exact (default) | contains | regex - regex uses command as the pattern
+  timeout = "8s"
+  webhook_secret = ""     # verifies waxum's HMAC on /webhook/waxum
+  webhook_url = ""        # defaults to http://127.0.0.1:<server port>/webhook/waxum
+  register_webhook = false
+
+# Battery monitor: samples the battery and messages when it is low.
+[alerts]
+  enabled = false
+  interval = "10m0s"
+  battery_low = 20
+  quiet_start = "23:00"    # no alerts in this window (may wrap midnight)
+  quiet_end = "07:00"
+  cooldown = "6h0m0s"      # minimum gap between repeats while still low
+  message = "🔋 Battery low: {battery}% ({status})\n{health}\n{host} · {time}"
+
+# Where alerts go. Each channel has a type and its own details; repeat the
+# block to notify several places at once.
+# A waxum channel can omit every detail: url, token, session and chat are
+# inherited from [waxum] (chat from group). Override only what differs.
+[[alerts.channels]]
+  type = "waxum"
+  [alerts.channels.waxum]
+    chat = "1203630...@g.us"
+
+[[alerts.channels]]
+  type = "http"
+  [alerts.channels.http]
+    url = "https://example.com/hook"
+    method = "POST"       # POST when empty
+    content_type = "application/json"
+    body = '{"text":"{message}"}'   # {message} is the rendered alert
+    timeout = "8s"
+    [alerts.channels.http.headers]
+      Authorization = "Bearer change-me"
 
 [output]
   format = "text"

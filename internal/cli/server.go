@@ -25,11 +25,14 @@ type server struct {
 	targets   []services.Target
 	client    updates.Client
 
-	mu         sync.Mutex
-	updApps    []updates.App
-	updAt      time.Time
-	updRunning bool
-	updStarted time.Time
+	mu            sync.Mutex
+	updApps       []updates.App
+	updAt         time.Time
+	updRefreshing bool
+	updRunning    bool
+	updStarted    time.Time
+	handled       map[string]time.Time // waxum message ids already acted on
+	cursor        string               // newest group message seen by the poller
 }
 
 func newServer(cfg config.Config, a *App) *server {
@@ -51,41 +54,66 @@ func (s *server) Handler() http.Handler {
 	mux.HandleFunc("/health", s.handleHealth)
 	mux.HandleFunc("/update", s.handleUpdate)
 	mux.HandleFunc("/update/status", s.handleUpdateStatus)
+	mux.HandleFunc("/webhook/waxum", s.handleWaxumWebhook)
 	return mux
 }
 
-func (s *server) snapshot(ctx context.Context, withUpdates bool) stats.Snapshot {
+func (s *server) snapshot(withUpdates bool) stats.Snapshot {
 	snap := s.collector.Snapshot()
 	snap.Services = s.checker.Check(s.targets)
 	if withUpdates {
-		snap.Updates = s.updates(ctx)
+		snap.Updates = s.updates()
 	}
 	return snap
 }
 
-func (s *server) updates(ctx context.Context) updateView {
+// updates returns the cached release check and refreshes it in the
+// background when it is stale. It never blocks on the network: /stats is
+// polled by the dashboard, and a slow GitHub call used to make it time out.
+func (s *server) updates() updateView {
 	if !s.cfg.Update.Enabled {
 		return updateView{AvailableText: "update check disabled", Apps: []updates.App{}}
 	}
 	s.mu.Lock()
-	if !s.updAt.IsZero() && time.Since(s.updAt) < s.cfg.Update.CheckInterval.Value() {
-		apps, at := s.updApps, s.updAt
-		s.mu.Unlock()
-		return makeUpdateView(apps, at)
-	}
+	apps, at := s.updApps, s.updAt
+	fresh := !at.IsZero() && time.Since(at) < s.cfg.Update.CheckInterval.Value()
 	s.mu.Unlock()
+	if !fresh {
+		s.startRefresh()
+	}
+	if at.IsZero() {
+		return updateView{AvailableText: "checking", CheckedAt: "-", Apps: []updates.App{}}
+	}
+	return makeUpdateView(apps, at)
+}
 
+// startRefresh launches one background release check unless one is running.
+func (s *server) startRefresh() {
+	s.mu.Lock()
+	if s.updRefreshing {
+		s.mu.Unlock()
+		return
+	}
+	s.updRefreshing = true
+	s.mu.Unlock()
+	go s.refreshUpdates()
+}
+
+// refreshUpdates performs one release check and stores the result.
+func (s *server) refreshUpdates() {
+	ctx, cancel := context.WithTimeout(context.Background(), s.cfg.Update.Timeout.Value())
+	defer cancel()
 	apps := updates.Check(ctx, s.client, s.cfg.Checks, updates.DefaultResolver())
 	now := time.Now()
 	s.mu.Lock()
 	s.updApps, s.updAt = apps, now
+	s.updRefreshing = false
 	s.mu.Unlock()
-	return makeUpdateView(apps, now)
 }
 
 func (s *server) handleStats(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(s.snapshot(r.Context(), true)); err != nil {
+	if err := json.NewEncoder(w).Encode(s.snapshot(true)); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }
