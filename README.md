@@ -142,7 +142,9 @@ rate limit) and `NO_COLOR`.
 | --- | --- |
 | `/stats` | full snapshot (stats + services + cached updates) |
 | `/health` | health summary |
-| `/update` | POST: runs `server.update_command` (optional) |
+| `/update` | POST: runs `server.update_command` (optional), redirects to `/update/live` |
+| `/update/live` | full-screen page that follows the update log live |
+| `/update/log` | JSON log chunk after `?offset=` (used by `/update/live`) |
 | `/update/status` | text status + tail of the update log |
 | `/webhook/waxum` | POST: waxum events; answers `/status` in the configured group |
 

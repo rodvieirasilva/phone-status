@@ -59,6 +59,8 @@ func (s *server) Handler() http.Handler {
 	mux.HandleFunc("/health", s.handleHealth)
 	mux.HandleFunc("/update", s.handleUpdate)
 	mux.HandleFunc("/update/status", s.handleUpdateStatus)
+	mux.HandleFunc("/update/live", s.handleUpdateLive)
+	mux.HandleFunc("/update/log", s.handleUpdateLog)
 	mux.HandleFunc("/webhook/waxum", s.handleWaxumWebhook)
 	return mux
 }
@@ -133,7 +135,7 @@ func (s *server) handleHealth(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) handleUpdate(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		http.Redirect(w, r, "/update/status", http.StatusSeeOther)
+		http.Redirect(w, r, "/update/live", http.StatusSeeOther)
 		return
 	}
 	if len(s.cfg.Server.UpdateCommand) == 0 {
@@ -144,14 +146,10 @@ func (s *server) handleUpdate(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	if s.updRunning {
 		s.mu.Unlock()
-		http.Redirect(w, r, "/update/status", http.StatusSeeOther)
+		http.Redirect(w, r, "/update/live", http.StatusSeeOther)
 		return
 	}
-	logPath := s.cfg.Server.UpdateLog
-	if logPath == "" {
-		logPath = "/tmp/phone-status-update.log"
-	}
-	logFile, err := os.Create(logPath)
+	logFile, err := os.Create(s.updateLogPath())
 	if err != nil {
 		s.mu.Unlock()
 		http.Error(w, "cannot write update log", http.StatusInternalServerError)
@@ -195,7 +193,7 @@ func (s *server) handleUpdate(w http.ResponseWriter, r *http.Request) {
 		s.mu.Unlock()
 		s.notifyUpdateDone(code, elapsed)
 	}()
-	http.Redirect(w, r, "/update/status", http.StatusSeeOther)
+	http.Redirect(w, r, "/update/live", http.StatusSeeOther)
 }
 
 // updaterView is the /update state exposed in /stats for the dashboard.
