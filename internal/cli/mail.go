@@ -55,6 +55,7 @@ func (a *App) cmdMail(args []string) int {
 	if err != nil {
 		return a.fail("%v", err)
 	}
+	a.verbosef(g, "mail backup %s (update %s/%s)", cfg.Mail.Path, cfg.Mail.UpdateRepo, cfg.Mail.UpdateBranch)
 	ctx, cancel := context.WithTimeout(context.Background(), 2*cfg.Update.Timeout.Value())
 	defer cancel()
 	st := a.mailStatus(ctx, cfg, !*noUpdate)

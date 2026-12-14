@@ -30,7 +30,7 @@ func updateCachePath() (string, error) {
 
 // warnUpdate prints a one-line notice when the cache knows of a newer release.
 func (a *App) warnUpdate(cfg config.Config, g globalOpts) {
-	if !cfg.Update.Enabled || g.noUpdateCheck || build.Version == "dev" || a.Getenv("CI") != "" {
+	if !cfg.Update.Enabled || g.noUpdateCheck || g.quiet || build.Version == "dev" || a.Getenv("CI") != "" {
 		return
 	}
 	path, err := updateCachePath()

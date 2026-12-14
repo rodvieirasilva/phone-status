@@ -41,6 +41,8 @@ func (a *App) cmdServe(args []string) int {
 		cfg.Waxum.Group = *waxumGroup
 	}
 	a.warnUpdate(cfg, g)
+	a.verbosef(g, "serving %s (mail %v, uback %v, alerts %v)",
+		cfg.Server.Addr, cfg.Mail.Enabled, cfg.Uback.Enabled, cfg.Alerts.Enabled)
 
 	srv := newServer(cfg, a)
 	httpServer := &http.Server{

@@ -3,6 +3,7 @@ go = "latest"
 gitleaks = "latest"
 "npm:jscpd" = "latest"
 goreleaser = "latest"
+"go:golang.org/x/vuln/cmd/govulncheck" = "latest"
 
 [tasks.build]
 description = "Build an optimized binary into dist/"
@@ -42,6 +43,10 @@ run = "gitleaks git --no-banner --redact"
 [tasks.media]
 description = "Record the demo GIF with vhs"
 run = "vhs docs/demo.tape"
+
+[tasks.vuln]
+description = "Audit dependencies for known vulnerabilities (CI)"
+run = "govulncheck ./..."
 
 [tasks.check]
 description = "Run every pre-commit/CI check"

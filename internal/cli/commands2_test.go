@@ -21,6 +21,67 @@ import (
 	"github.com/rodvieirasilva/phone-status/internal/updates"
 )
 
+func TestDebugAndVerboseFlags(t *testing.T) {
+	app, out, errBuf := newTestApp(t, "")
+	if code := app.Run([]string{"stats", "--json", "--debug"}); code != 0 {
+		t.Fatalf("code=%d", code)
+	}
+	if !strings.Contains(errBuf.String(), "[debug] config ") {
+		t.Fatalf("--debug must print the resolved config path to stderr: %q", errBuf.String())
+	}
+	if !strings.Contains(errBuf.String(), "mail=") {
+		t.Fatalf("--debug must summarize the config: %q", errBuf.String())
+	}
+	var v map[string]any
+	if err := json.Unmarshal(out.Bytes(), &v); err != nil {
+		t.Fatalf("stdout must stay clean JSON: %q", out.String())
+	}
+
+	app, _, errBuf = newTestApp(t, "")
+	app.Run([]string{"stats", "--verbose"})
+	if !strings.Contains(errBuf.String(), "[verbose]") && errBuf.Len() != 0 {
+		t.Fatalf("unexpected stderr: %q", errBuf.String())
+	}
+	if strings.Contains(errBuf.String(), "[debug]") {
+		t.Fatal("--verbose must not print debug lines")
+	}
+}
+
+func TestQuietSuppressesUpdateNotice(t *testing.T) {
+	withBuildVersion(t, "v1.0.0")
+	cache := t.TempDir()
+	t.Setenv("XDG_CACHE_HOME", cache)
+	writeUpdateCache(t, cache, "v9.0.0")
+
+	app, _, errBuf := newTestApp(t, "")
+	if code := app.Run([]string{"stats"}); code != 0 {
+		t.Fatalf("code=%d", code)
+	}
+	if !strings.Contains(errBuf.String(), "newer release v9.0.0") {
+		t.Fatalf("the notice must print by default: %q", errBuf.String())
+	}
+
+	app, _, errBuf = newTestApp(t, "")
+	if code := app.Run([]string{"stats", "--quiet"}); code != 0 {
+		t.Fatalf("quiet code=%d", code)
+	}
+	if strings.Contains(errBuf.String(), "newer release") {
+		t.Fatalf("--quiet must suppress the notice: %q", errBuf.String())
+	}
+}
+
+func writeUpdateCache(t *testing.T, cacheDir, latest string) {
+	t.Helper()
+	dir := filepath.Join(cacheDir, config.AppName)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	body := fmt.Sprintf(`{"checked_at":"2026-12-13T00:00:00Z","latest":%q}`, latest)
+	if err := os.WriteFile(filepath.Join(dir, "update-check.json"), []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestMakeUpdateView(t *testing.T) {
 	at := time.Date(2026, 12, 12, 10, 30, 0, 0, time.Local)
 	v := makeUpdateView([]updates.App{{Name: "a", State: "new"}}, at)

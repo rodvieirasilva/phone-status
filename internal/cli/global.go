@@ -2,6 +2,7 @@ package cli
 
 import (
 	"flag"
+	"fmt"
 	"os"
 
 	"github.com/rodvieirasilva/phone-status/internal/config"
@@ -33,6 +34,20 @@ func (g *globalOpts) register(fs *flag.FlagSet) {
 	fs.BoolVar(&g.noUpdateCheck, "no-update-check", false, "skip the startup update check")
 }
 
+// debugf prints diagnostics to stderr when --debug is set.
+func (a *App) debugf(g globalOpts, format string, args ...any) {
+	if g.debug {
+		fmt.Fprintf(a.Stderr, "[debug] "+format+"\n", args...)
+	}
+}
+
+// verbosef prints per-command details with --verbose or --debug.
+func (a *App) verbosef(g globalOpts, format string, args ...any) {
+	if g.verbose || g.debug {
+		fmt.Fprintf(a.Stderr, "[verbose] "+format+"\n", args...)
+	}
+}
+
 // isTerminal reports whether v is a character device (a TTY).
 func isTerminal(v any) bool {
 	f, ok := v.(*os.File)
@@ -50,6 +65,7 @@ func (a *App) loadConfig(g globalOpts) (config.Config, string, error) {
 	if err != nil {
 		return config.Config{}, "", err
 	}
+	a.debugf(g, "config %s", path)
 	cfg, err := config.Load(path)
 	if err != nil {
 		return cfg, path, err
@@ -70,5 +86,8 @@ func (a *App) loadConfig(g globalOpts) (config.Config, string, error) {
 	if err := cfg.Validate(); err != nil {
 		return cfg, path, err
 	}
+	a.debugf(g, "format=%s color=%s update=%v mail=%v uback=%v waxum=%s",
+		cfg.Output.Format, cfg.Output.Color, cfg.Update.Enabled, cfg.Mail.Enabled,
+		cfg.Uback.Enabled, cfg.Waxum.URL)
 	return cfg, path, nil
 }

@@ -47,6 +47,7 @@ func (a *App) cmdUback(args []string) int {
 	if err != nil {
 		return a.fail("%v", err)
 	}
+	a.verbosef(g, "uback %s (%s)", cfg.Uback.Package, cfg.Uback.StateDir)
 	st := a.ubackStatus(cfg)
 	if !*noUpdate {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*cfg.Update.Timeout.Value())

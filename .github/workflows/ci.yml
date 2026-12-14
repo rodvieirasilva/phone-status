@@ -18,6 +18,11 @@ jobs:
       - run: mise run cover
       - run: mise run test:e2e
       - run: mise run dupes
+      - run: mise run vuln
+      - name: Cross-compile (windows, darwin)
+        run: |
+          GOOS=windows GOARCH=amd64 go build ./...
+          GOOS=darwin GOARCH=arm64 go build ./...
 
   gitleaks:
     runs-on: ubuntu-latest
