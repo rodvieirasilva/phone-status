@@ -42,7 +42,7 @@ func Defaults() Config {
 			{Name: "Caddy", Source: SourceGitHub, Repo: "caddyserver/caddy", Command: []string{"/data/adb/caddy/caddy", "version"}},
 			{Name: "Glance", Source: SourceGitHub, Repo: "glanceapp/glance", VersionFile: "/data/adb/glance/VERSION"},
 			{Name: "waxum", Source: SourceGitHub, Repo: "imtaqin/waxum", VersionFile: "/data/adb/waxum/VERSION"},
-			{Name: "telegram-mcp", Source: SourceGitHub, Repo: "chigwell/telegram-mcp", VersionFile: "/data/data/com.termux/files/home/telegram-mcp/pyproject.toml"},
+			{Name: "telegram-mcp", Source: SourceGitHub, Repo: "chigwell/telegram-mcp", VersionFile: "/data/adb/telegram-mcp/pyproject.toml"},
 			{Name: "Magisk", Source: SourceGitHub, Repo: "topjohnwu/Magisk", Command: []string{"/system/xbin/magisk", "-v"}},
 		},
 		Update: Update{
