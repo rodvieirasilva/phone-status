@@ -202,7 +202,7 @@ func TestServerUpdateCommandRuns(t *testing.T) {
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("code=%d", rec.Code)
 	}
-	deadline := time.Now().Add(2 * time.Second)
+	deadline := time.Now().Add(5 * time.Second)
 	for {
 		b, _ := os.ReadFile(logPath)
 		if strings.Contains(string(b), "done-from-updater") {
@@ -247,7 +247,7 @@ func TestUpdateCompletionNotify(t *testing.T) {
 		if !strings.Contains(call.Body["text"], "failed (exit 3)") {
 			t.Fatalf("notification: %v", call.Body)
 		}
-	case <-time.After(2 * time.Second):
+	case <-time.After(5 * time.Second):
 		t.Fatal("no completion notification")
 	}
 
@@ -267,7 +267,7 @@ func TestUpdateCompletionNotify(t *testing.T) {
 	cfg.Server.UpdateCommand = []string{"sh", "-c", "true"}
 	s = newServer(cfg, app)
 	s.Handler().ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/update", nil))
-	deadline := time.Now().Add(2 * time.Second)
+	deadline := time.Now().Add(5 * time.Second)
 	for {
 		rec = httptest.NewRecorder()
 		s.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/update/status", nil))

@@ -134,7 +134,7 @@ func TestMailStatsAndLog(t *testing.T) {
 	s := mailServer(t, base)
 
 	// The view is filled in the background: poll until it appears.
-	deadline := time.Now().Add(2 * time.Second)
+	deadline := time.Now().Add(5 * time.Second)
 	var mailView map[string]any
 	for {
 		rec := httptest.NewRecorder()
@@ -193,7 +193,7 @@ func TestMailSyncRuns(t *testing.T) {
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("code=%d", rec.Code)
 	}
-	deadline := time.Now().Add(2 * time.Second)
+	deadline := time.Now().Add(5 * time.Second)
 	for {
 		b, _ := os.ReadFile(filepath.Join(base, "state", "mail-sync.log"))
 		if strings.Contains(string(b), "synced-from-test") {

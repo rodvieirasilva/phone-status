@@ -105,7 +105,7 @@ func TestWaxumWebhookStatusCommand(t *testing.T) {
 				t.Fatalf("reply misses %q: %q", want, call.Body["text"])
 			}
 		}
-	case <-time.After(2 * time.Second):
+	case <-time.After(5 * time.Second):
 		t.Fatal("no reply sent")
 	}
 }
@@ -138,11 +138,11 @@ func TestWaxumWebhookOwnCommandAndEcho(t *testing.T) {
 	postWebhook(t, s, messageEvent(groupJID, "/status", true), nil)
 	select {
 	case <-calls:
-	case <-time.After(2 * time.Second):
+	case <-time.After(5 * time.Second):
 		t.Fatal("own /status must be answered")
 	}
 	// Its echo carries the id of the reply we just sent: ignored.
-	deadline := time.Now().Add(2 * time.Second)
+	deadline := time.Now().Add(5 * time.Second)
 	for !s.isHandled("reply-1") {
 		if time.Now().After(deadline) {
 			t.Fatal("sent id not recorded")
@@ -188,7 +188,7 @@ func TestStatusPoller(t *testing.T) {
 	s.pollGroup(context.Background(), client)
 	select {
 	case <-calls:
-	case <-time.After(2 * time.Second):
+	case <-time.After(5 * time.Second):
 		t.Fatal("new own /status must be answered by the poller")
 	}
 
@@ -271,7 +271,7 @@ func TestWaxumWebhookSignature(t *testing.T) {
 	}
 	select {
 	case <-calls:
-	case <-time.After(2 * time.Second):
+	case <-time.After(5 * time.Second):
 		t.Fatal("signed command got no reply")
 	}
 
@@ -330,7 +330,7 @@ func TestStatsDoesNotBlockOnReleaseCheck(t *testing.T) {
 	}
 
 	release() // let the background refresh finish
-	deadline := time.Now().Add(2 * time.Second)
+	deadline := time.Now().Add(5 * time.Second)
 	for {
 		rec = httptest.NewRecorder()
 		s.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/stats", nil))

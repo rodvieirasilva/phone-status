@@ -35,6 +35,9 @@ func Defaults() Config {
 			{Name: "Glance", Host: "127.0.0.1", Port: 8085},
 		},
 		Checks: []Check{
+			// phone-status itself: the version comes from the binary, the
+			// latest from its own releases (self-update has its own path).
+			{Name: "phone-status", Source: SourceGitHub, Repo: Repo, Command: []string{"/data/adb/glance/phone-status", "version"}},
 			{Name: "AdGuard Home", Source: SourceGitHub, Repo: "AdguardTeam/AdGuardHome", Command: []string{"/data/adb/adguardhome/AdGuardHome", "--version"}},
 			{Name: "Caddy", Source: SourceGitHub, Repo: "caddyserver/caddy", Command: []string{"/data/adb/caddy/caddy", "version"}},
 			{Name: "Glance", Source: SourceGitHub, Repo: "glanceapp/glance", VersionFile: "/data/adb/glance/VERSION"},

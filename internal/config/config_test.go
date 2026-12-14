@@ -139,6 +139,21 @@ func TestValidateErrors(t *testing.T) {
 	}
 }
 
+func TestDefaultsCheckPhoneStatus(t *testing.T) {
+	var found bool
+	for _, c := range Defaults().Checks {
+		if c.Name == "phone-status" {
+			found = true
+			if c.Repo != Repo || c.Source != SourceGitHub || len(c.Command) == 0 {
+				t.Fatalf("phone-status check: %+v", c)
+			}
+		}
+	}
+	if !found {
+		t.Fatal("phone-status must check itself like the other apps")
+	}
+}
+
 func TestUpdateDefaultsAreDaily(t *testing.T) {
 	cfg := Defaults()
 	if cfg.Update.CheckInterval.Value() != 24*time.Hour {

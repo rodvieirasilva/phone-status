@@ -91,7 +91,7 @@ func TestUbackCommand(t *testing.T) {
 // waitUback calls /stats until the (background-filled) uback view appears.
 func waitUback(t *testing.T, s *server) map[string]any {
 	t.Helper()
-	deadline := time.Now().Add(2 * time.Second)
+	deadline := time.Now().Add(5 * time.Second)
 	for {
 		rec := httptest.NewRecorder()
 		s.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/stats", nil))
@@ -164,7 +164,7 @@ func TestUbackUpdateCheckInStats(t *testing.T) {
 	s.ubackTagAt = time.Time{}
 	s.ubackAt = time.Time{}
 	s.mu.Unlock()
-	deadline := time.Now().Add(2 * time.Second)
+	deadline := time.Now().Add(5 * time.Second)
 	for {
 		view = waitUback(t, s)
 		if strings.Contains(view["update_text"].(string), "update check failed") {

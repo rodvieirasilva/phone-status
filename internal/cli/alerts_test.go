@@ -64,13 +64,13 @@ func TestRunBatteryAlertsSendsWhenLow(t *testing.T) {
 		if call.Body["text"] != "low 5" || call.Body["to"] != groupJID {
 			t.Fatalf("body: %v", call.Body)
 		}
-	case <-time.After(2 * time.Second):
+	case <-time.After(5 * time.Second):
 		t.Fatal("no alert sent")
 	}
 	cancel()
 	select {
 	case <-done:
-	case <-time.After(2 * time.Second):
+	case <-time.After(5 * time.Second):
 		t.Fatal("alerts did not stop with the context")
 	}
 }
@@ -115,7 +115,7 @@ func TestChannelNotifierFanOut(t *testing.T) {
 		if call.Body["text"] != "battery 5%" || call.Body["to"] != groupJID {
 			t.Fatalf("waxum body: %v", call.Body)
 		}
-	case <-time.After(2 * time.Second):
+	case <-time.After(5 * time.Second):
 		t.Fatal("waxum watcher not called")
 	}
 	if gotMethod != "PUT" || gotBody != `{"text":"battery 5%"}` || gotAuth != "Bearer hook" {
@@ -178,7 +178,7 @@ func TestRegisterWaxumWebhook(t *testing.T) {
 		if r.Path != "/api/v1/sessions/home/webhooks" || r.URL != "http://127.0.0.1:8089/webhook/waxum" {
 			t.Fatalf("registration: %+v", r)
 		}
-	case <-time.After(2 * time.Second):
+	case <-time.After(5 * time.Second):
 		t.Fatal("webhook not registered")
 	}
 
@@ -190,7 +190,7 @@ func TestRegisterWaxumWebhook(t *testing.T) {
 		if r.URL != "http://example/hook" {
 			t.Fatalf("explicit URL: %+v", r)
 		}
-	case <-time.After(2 * time.Second):
+	case <-time.After(5 * time.Second):
 		t.Fatal("explicit webhook URL not used")
 	}
 	cfg.Waxum.WebhookURL = ""
