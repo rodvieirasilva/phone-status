@@ -17,6 +17,7 @@ func (a *App) ubackStatus(cfg config.Config) uback.Status {
 	reader := uback.New(cfg.Uback.StateDir, cfg.Uback.Package)
 	reader.NotificationCommand = cfg.Uback.NotificationCommand
 	reader.VersionCommand = cfg.Uback.VersionCommand
+	reader.ServiceCommand = cfg.Uback.ServiceCommand
 	reader.Now = a.Now
 	return reader.Status()
 }

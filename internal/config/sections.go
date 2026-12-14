@@ -191,6 +191,7 @@ type Uback struct {
 	StateDir            string   `toml:"state_dir"`
 	NotificationCommand []string `toml:"notification_command"`
 	VersionCommand      []string `toml:"version_command"`
+	ServiceCommand      []string `toml:"service_command"`
 	RefreshInterval     Duration `toml:"refresh_interval"`
 	UpdateSource        string   `toml:"update_source"`
 	UpdateRepo          string   `toml:"update_repo"`

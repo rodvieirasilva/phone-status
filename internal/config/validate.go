@@ -176,6 +176,9 @@ func (c Config) Validate() error {
 		if len(c.Uback.VersionCommand) > 0 && strings.TrimSpace(c.Uback.VersionCommand[0]) == "" {
 			errs = append(errs, "uback.version_command[0] must not be empty")
 		}
+		if len(c.Uback.ServiceCommand) > 0 && strings.TrimSpace(c.Uback.ServiceCommand[0]) == "" {
+			errs = append(errs, "uback.service_command[0] must not be empty")
+		}
 		if c.Uback.UpdateCheckInterval <= 0 {
 			errs = append(errs, "uback.update_check_interval must be positive")
 		}

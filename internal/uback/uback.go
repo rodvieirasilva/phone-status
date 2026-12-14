@@ -99,6 +99,9 @@ type Reader struct {
 	NotificationCommand []string
 	// VersionCommand is run with the package appended to read versionName.
 	VersionCommand []string
+	// ServiceCommand is run with the package appended to see whether the
+	// backup foreground service is up (the notification can be missing).
+	ServiceCommand []string
 	ReadFile       func(string) ([]byte, error)
 	Run            func([]string) ([]byte, error)
 	Now            func() time.Time
@@ -111,6 +114,7 @@ func New(stateDir, pkg string) Reader {
 		Package:             pkg,
 		NotificationCommand: []string{"dumpsys", "notification", "--noredact"},
 		VersionCommand:      []string{"dumpsys", "package"},
+		ServiceCommand:      []string{"dumpsys", "activity", "services"},
 		ReadFile:            os.ReadFile,
 		Run: func(args []string) ([]byte, error) {
 			return exec.Command(args[0], args[1:]...).Output()
@@ -153,8 +157,27 @@ func (r Reader) Status() Status {
 			}
 		}
 	}
+	// The foreground service is the authoritative "running" signal: the
+	// notification may be absent, muted or already replaced by a stale one.
+	if len(r.ServiceCommand) > 0 && r.Run != nil && r.Package != "" {
+		args := append(append([]string{}, r.ServiceCommand...), r.Package)
+		if out, err := r.Run(args); err == nil && serviceRunning(string(out)) {
+			st.Installed = true
+			st.Running = true
+		}
+	}
 	r.render(&st)
 	return st
+}
+
+// serviceRunning reports whether UBack's backup foreground service is up in
+// dumpsys activity services output.
+func serviceRunning(out string) bool {
+	if !strings.Contains(out, "BackupForegroundService") {
+		return false
+	}
+	// A lingering record without the foreground flag is not a running backup.
+	return strings.Contains(out, "isForeground=true")
 }
 
 // parseVersion finds "versionName=1.2.3" in dumpsys package output.

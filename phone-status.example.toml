@@ -170,6 +170,7 @@
   state_dir = "/data/data/uback.rodvieirasilva.github.io"
   notification_command = ["dumpsys", "notification", "--noredact"]
   version_command = ["dumpsys", "package"] # package appended; reads versionName
+  service_command = ["dumpsys", "activity", "services"] # package appended; detects a running backup
   refresh_interval = "15s"
   update_source = "github"
   update_repo = "rodvieirasilva/uback"

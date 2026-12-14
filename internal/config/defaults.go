@@ -88,6 +88,7 @@ func Defaults() Config {
 			StateDir:            "/data/data/uback.rodvieirasilva.github.io",
 			NotificationCommand: []string{"dumpsys", "notification", "--noredact"},
 			VersionCommand:      []string{"dumpsys", "package"},
+			ServiceCommand:      []string{"dumpsys", "activity", "services"},
 			RefreshInterval:     Duration(15 * time.Second),
 			UpdateSource:        SourceGitHub,
 			UpdateRepo:          "rodvieirasilva/uback",

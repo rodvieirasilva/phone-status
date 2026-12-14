@@ -126,6 +126,54 @@ func TestStatusRunning(t *testing.T) {
 	}
 }
 
+// serviceDump mirrors `dumpsys activity services <pkg>` for the backup
+// foreground service.
+const serviceDumpRunning = `ACTIVITY MANAGER SERVICES (dumpsys activity services)
+  * ServiceRecord{4f2a1 uback.rodvieirasilva.github.io/.BackupForegroundService}
+    intent={cmp=uback.rodvieirasilva.github.io/.BackupForegroundService}
+    packageName=uback.rodvieirasilva.github.io
+    processName=uback.rodvieirasilva.github.io
+    isForeground=true foregroundId=4202 foregroundNoti=Notification(channel=uback_backup_channel)
+`
+
+const serviceDumpStopped = `ACTIVITY MANAGER SERVICES (dumpsys activity services)
+  (nothing)
+`
+
+func TestServiceRunning(t *testing.T) {
+	if !serviceRunning(serviceDumpRunning) {
+		t.Fatal("a foreground backup service must count as running")
+	}
+	if serviceRunning(serviceDumpStopped) {
+		t.Fatal("no service must not count as running")
+	}
+	// A lingering record without the foreground flag is not a running backup.
+	if serviceRunning(strings.Replace(serviceDumpRunning, "isForeground=true", "", 1)) {
+		t.Fatal("a non-foreground record must not count")
+	}
+}
+
+func TestStatusRunningFromService(t *testing.T) {
+	// The notification is absent/stale, the service is up: still running.
+	r := New(t.TempDir(), "p")
+	r.NotificationCommand = nil
+	r.VersionCommand = nil
+	r.Run = func(args []string) ([]byte, error) {
+		if args[0] == "dumpsys" && args[1] == "activity" && args[len(args)-1] == "p" {
+			return []byte(serviceDumpRunning), nil
+		}
+		return nil, os.ErrNotExist
+	}
+	st := r.Status()
+	if !st.Running || st.RunningText != "running" {
+		t.Fatalf("service-based running: %+v", st)
+	}
+	r.Run = func([]string) ([]byte, error) { return []byte(serviceDumpStopped), nil }
+	if st := r.Status(); st.Running {
+		t.Fatalf("stopped service: %+v", st)
+	}
+}
+
 func TestStatusInstalledOnlyByNotification(t *testing.T) {
 	r := New(t.TempDir(), "uback.rodvieirasilva.github.io")
 	r.Run = func([]string) ([]byte, error) { return []byte(runningNotification), nil }
