@@ -203,6 +203,25 @@ func TestRunningSince(t *testing.T) {
 	}
 }
 
+func TestVersionText(t *testing.T) {
+	cases := map[string]string{
+		"1.5.1-14-g8a1ccdb":  "1.5.1-14 (8a1ccdb)",
+		"v1.5.1-14-g8a1ccdb": "v1.5.1-14 (8a1ccdb)",
+		"1.5.1":              "1.5.1",
+		"":                   "",
+	}
+	for in, want := range cases {
+		if got := VersionText(in); got != want {
+			t.Errorf("VersionText(%q) = %q, want %q", in, got, want)
+		}
+	}
+	base := fixture(t)
+	st := New(base, time.Hour).Status()
+	if st.MbsyncText != "v1.5.1-13 (e8a7163)" || st.MbsyncVersion != "v1.5.1-13-ge8a7163" {
+		t.Fatalf("status: text=%q raw=%q", st.MbsyncText, st.MbsyncVersion)
+	}
+}
+
 func TestMbsyncVersionFallback(t *testing.T) {
 	cases := map[string]string{
 		"isync 1.5.1-14-g8a1ccdb\n": "1.5.1-14-g8a1ccdb",

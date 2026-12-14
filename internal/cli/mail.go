@@ -84,7 +84,7 @@ func (a *App) cmdMail(args []string) int {
 	if built == "" {
 		built = "unknown"
 	}
-	a.printfStdout("mbsync       %s built %s\n", orDash(st.MbsyncVersion), built)
+	a.printfStdout("mbsync       %s built %s\n", orDash(st.MbsyncText), built)
 	a.printfStdout("update       %s\n", st.Update.Text)
 	return 0
 }

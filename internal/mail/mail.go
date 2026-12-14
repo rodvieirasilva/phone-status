@@ -48,6 +48,7 @@ type Status struct {
 	NextRunIn      string    `json:"next_run_in,omitempty"`
 	Messages       int       `json:"messages"`
 	MbsyncVersion  string    `json:"mbsync_version,omitempty"`
+	MbsyncText     string    `json:"mbsync_text,omitempty"`
 	MbsyncBuiltAt  string    `json:"mbsync_built_at,omitempty"`
 	Update         Update    `json:"update"`
 
@@ -306,6 +307,16 @@ func (r Reader) mbsync(st *Status) {
 			st.MbsyncVersion = ParseMbsyncVersion(string(out))
 		}
 	}
+	st.MbsyncText = VersionText(st.MbsyncVersion)
+}
+
+// VersionText renders git describe's "1.5.1-14-g8a1ccdb" as
+// "1.5.1-14 (8a1ccdb)" so the commit reads exactly like the update line.
+func VersionText(v string) string {
+	if i := strings.LastIndex(v, "-g"); i >= 0 {
+		return v[:i] + " (" + v[i+2:] + ")"
+	}
+	return v
 }
 
 // ParseMbsyncVersion extracts "1.5.1-14-g8a1ccdb" from "isync 1.5.1-14-g...".
