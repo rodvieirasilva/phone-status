@@ -79,8 +79,13 @@ func TestUpdateLivePageAndRedirect(t *testing.T) {
 	if ct := rec.Header().Get("Content-Type"); !strings.HasPrefix(ct, "text/html") {
 		t.Fatalf("content type: %q", ct)
 	}
-	if !strings.Contains(rec.Body.String(), "/update/log?offset=") {
-		t.Fatal("the live page must poll the log endpoint")
+	if !strings.Contains(rec.Body.String(), "location.pathname.replace(/\\/live$/, '/log')") {
+		t.Fatal("the live page must poll the log endpoint derived from its own path")
+	}
+	rec = httptest.NewRecorder()
+	s.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/mail/live", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("mail live code=%d", rec.Code)
 	}
 
 	cfg := config.Defaults()

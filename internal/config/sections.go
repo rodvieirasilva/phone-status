@@ -166,6 +166,22 @@ type HTTPTarget struct {
 	Timeout     Duration          `toml:"timeout"`
 }
 
+// Mail configures the mail backup (mbsync + cron on the phone): where it
+// lives, how long a success stays fresh, and how to sync on demand.
+type Mail struct {
+	Enabled             bool     `toml:"enabled"`
+	Path                string   `toml:"path"`
+	StaleAfter          Duration `toml:"stale_after"`
+	RefreshInterval     Duration `toml:"refresh_interval"`
+	SyncInterval        Duration `toml:"sync_interval"`
+	SyncCommand         []string `toml:"sync_command"`
+	SyncTimeout         Duration `toml:"sync_timeout"`
+	UpdateSource        string   `toml:"update_source"`
+	UpdateRepo          string   `toml:"update_repo"`
+	UpdateBranch        string   `toml:"update_branch"`
+	UpdateCheckInterval Duration `toml:"update_check_interval"`
+}
+
 // Output configures rendering.
 type Output struct {
 	Format string `toml:"format"`

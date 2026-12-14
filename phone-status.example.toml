@@ -114,7 +114,7 @@
   enabled = true
   source = "github"
   repo = "rodvieirasilva/phone-status"
-  check_interval = "30m0s"
+  check_interval = "24h0m0s" # how often releases are re-checked
   timeout = "8s"
 
 # The waxum watcher: it listens for the /status command in the group and is

@@ -137,6 +137,32 @@ func (c Config) Validate() error {
 	if c.Alerts.Enabled && len(c.Alerts.Channels) == 0 {
 		errs = append(errs, "alerts.channels must not be empty when alerts are enabled")
 	}
+	if c.Mail.Enabled {
+		if strings.TrimSpace(c.Mail.Path) == "" {
+			errs = append(errs, "mail.path must not be empty when mail is enabled")
+		}
+		if c.Mail.RefreshInterval <= 0 {
+			errs = append(errs, "mail.refresh_interval must be positive")
+		}
+		if c.Mail.StaleAfter < 0 {
+			errs = append(errs, "mail.stale_after must not be negative")
+		}
+		if c.Mail.SyncInterval < 0 {
+			errs = append(errs, "mail.sync_interval must not be negative")
+		}
+		if c.Mail.UpdateCheckInterval <= 0 {
+			errs = append(errs, "mail.update_check_interval must be positive")
+		}
+		if c.Mail.SyncTimeout <= 0 {
+			errs = append(errs, "mail.sync_timeout must be positive")
+		}
+		if len(c.Mail.SyncCommand) > 0 && strings.TrimSpace(c.Mail.SyncCommand[0]) == "" {
+			errs = append(errs, "mail.sync_command[0] must not be empty")
+		}
+		if c.Mail.UpdateRepo != "" && strings.TrimSpace(c.Mail.UpdateSource) == "" {
+			errs = append(errs, "mail.update_source must not be empty when update_repo is set")
+		}
+	}
 	if c.Waxum.RegisterWebhook {
 		if strings.TrimSpace(c.Waxum.URL) == "" {
 			errs = append(errs, "waxum.url must not be empty when register_webhook is enabled")

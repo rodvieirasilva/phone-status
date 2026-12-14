@@ -14,6 +14,7 @@ import (
 
 	"github.com/rodvieirasilva/phone-status/internal/alerts"
 	"github.com/rodvieirasilva/phone-status/internal/config"
+	"github.com/rodvieirasilva/phone-status/internal/mail"
 	"github.com/rodvieirasilva/phone-status/internal/services"
 	"github.com/rodvieirasilva/phone-status/internal/stats"
 	"github.com/rodvieirasilva/phone-status/internal/updates"
@@ -28,16 +29,22 @@ type server struct {
 	targets   []services.Target
 	client    updates.Client
 
-	mu            sync.Mutex
-	updApps       []updates.App
-	updAt         time.Time
-	updRefreshing bool
-	updRunning    bool
-	updStarted    time.Time
-	updFinished   time.Time
-	updExit       int
-	handled       map[string]time.Time // waxum message ids already acted on
-	cursor        string               // newest group message seen by the poller
+	mu             sync.Mutex
+	updApps        []updates.App
+	updAt          time.Time
+	updRefreshing  bool
+	updRunning     bool
+	updStarted     time.Time
+	updFinished    time.Time
+	updExit        int
+	handled        map[string]time.Time // waxum message ids already acted on
+	cursor         string               // newest group message seen by the poller
+	mailStatus     *mail.Status
+	mailAt         time.Time
+	mailRefreshing bool
+	mailHead       string
+	mailHeadAt     time.Time
+	mailHeadErr    string
 }
 
 func newServer(cfg config.Config, a *App) *server {
@@ -62,7 +69,91 @@ func (s *server) Handler() http.Handler {
 	mux.HandleFunc("/update/live", s.handleUpdateLive)
 	mux.HandleFunc("/update/log", s.handleUpdateLog)
 	mux.HandleFunc("/webhook/waxum", s.handleWaxumWebhook)
+	mux.HandleFunc("/mail/sync", s.handleMailSync)
+	mux.HandleFunc("/mail/live", s.handleUpdateLive)
+	mux.HandleFunc("/mail/log", s.handleMailLog)
 	return mux
+}
+
+// mailView returns the cached mail status, refreshing it in the background
+// when it is older than mail.refresh_interval. Nil when mail is disabled or
+// there is no backup on this machine.
+func (s *server) mailView() *mail.Status {
+	if !s.cfg.Mail.Enabled {
+		return nil
+	}
+	s.mu.Lock()
+	st, at := s.mailStatus, s.mailAt
+	fresh := st != nil && time.Since(at) < s.cfg.Mail.RefreshInterval.Value()
+	s.mu.Unlock()
+	if !fresh {
+		s.startMailRefresh()
+	}
+	if st == nil {
+		// First request: read the local state now (no network) so the
+		// dashboard is not empty while the update check runs.
+		local := s.app.mailStatus(context.Background(), s.cfg, false)
+		if !local.Found {
+			return nil
+		}
+		return &local
+	}
+	if !st.Found {
+		return nil
+	}
+	return st
+}
+
+// startMailRefresh launches one background mail refresh unless one runs.
+func (s *server) startMailRefresh() {
+	s.mu.Lock()
+	if s.mailRefreshing {
+		s.mu.Unlock()
+		return
+	}
+	s.mailRefreshing = true
+	s.mu.Unlock()
+	go s.refreshMail()
+}
+
+// refreshMail recomputes the mail status and checks the mbsync source. The
+// head commit is cached for mail.update_check_interval: the branch rarely
+// moves and the unauthenticated GitHub limit is 60 requests per hour.
+func (s *server) refreshMail() {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*s.cfg.Update.Timeout.Value())
+	defer cancel()
+	st := s.app.mailStatusLocal(s.cfg)
+
+	s.mu.Lock()
+	head, headAt, headErr := s.mailHead, s.mailHeadAt, s.mailHeadErr
+	s.mu.Unlock()
+	if time.Since(headAt) > s.cfg.Mail.UpdateCheckInterval.Value() {
+		h, err := s.app.newUpdateClient(s.cfg.Update.Timeout.Value()).HeadCommit(ctx, s.cfg.Mail.UpdateRepo, s.cfg.Mail.UpdateBranch)
+		s.mu.Lock()
+		// Cache the failure too, so a rate limit is not retried every minute.
+		s.mailHeadAt = time.Now()
+		if err != nil {
+			s.mailHead, s.mailHeadErr = "", err.Error()
+		} else {
+			s.mailHead, s.mailHeadErr = h, ""
+		}
+		head, headErr = s.mailHead, s.mailHeadErr
+		s.mu.Unlock()
+	}
+	if st.Found {
+		switch {
+		case head != "":
+			st.SetUpdate(mail.CompareBuild(st.MbsyncVersion, head, s.app.Now()))
+		case headErr != "":
+			st.SetUpdate(mail.Update{State: "unknown", Text: "update check failed: " + headErr, Current: st.MbsyncVersion})
+		}
+	}
+
+	s.mu.Lock()
+	s.mailStatus = &st
+	s.mailAt = time.Now()
+	s.mailRefreshing = false
+	s.mu.Unlock()
 }
 
 func (s *server) snapshot(withUpdates bool) stats.Snapshot {
@@ -72,6 +163,9 @@ func (s *server) snapshot(withUpdates bool) stats.Snapshot {
 		snap.Updates = s.updates()
 	}
 	snap.Updater = s.updaterView()
+	if view := s.mailView(); view != nil {
+		snap.Mail = view
+	}
 	return snap
 }
 

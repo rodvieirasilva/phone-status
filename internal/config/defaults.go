@@ -43,10 +43,12 @@ func Defaults() Config {
 			{Name: "Magisk", Source: SourceGitHub, Repo: "topjohnwu/Magisk", Command: []string{"/system/xbin/magisk", "-v"}},
 		},
 		Update: Update{
-			Enabled:       true,
-			Source:        SourceGitHub,
-			Repo:          Repo,
-			CheckInterval: Duration(30 * time.Minute),
+			Enabled: true,
+			Source:  SourceGitHub,
+			Repo:    Repo,
+			// Releases rarely change; a daily check keeps the GitHub
+			// rate limit comfortable.
+			CheckInterval: Duration(24 * time.Hour),
 			Timeout:       Duration(8 * time.Second),
 		},
 		Waxum: Waxum{
@@ -63,6 +65,20 @@ func Defaults() Config {
 			QuietEnd:   "07:00",
 			Cooldown:   Duration(6 * time.Hour),
 			Message:    defaultAlertMessage,
+		},
+		Mail: Mail{
+			Enabled:         true,
+			Path:            "/data/data/com.termux/files/home/mailbackup",
+			StaleAfter:      Duration(6 * time.Hour),
+			RefreshInterval: Duration(time.Minute),
+			SyncInterval:    Duration(15 * time.Minute), // the cron cadence
+			SyncTimeout:     Duration(55 * time.Minute),
+			UpdateSource:    SourceGitHub,
+			UpdateRepo:      "rodvieirasilva/isync",
+			UpdateBranch:    "android",
+			// The branch head rarely moves; a daily check keeps the
+			// unauthenticated GitHub rate limit (60/h) comfortable.
+			UpdateCheckInterval: Duration(24 * time.Hour),
 		},
 		Output: Output{Format: "text", Color: "auto"},
 	}

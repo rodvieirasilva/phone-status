@@ -40,6 +40,12 @@ func ApplyEnv(cfg *Config, getenv func(string) string) {
 	if v := getenv("PHONE_STATUS_ALERTS"); v != "" {
 		cfg.Alerts.Enabled = truthy(v)
 	}
+	if v := getenv("PHONE_STATUS_MAIL_PATH"); v != "" {
+		cfg.Mail.Path = v
+	}
+	if v := getenv("PHONE_STATUS_MAIL"); v != "" {
+		cfg.Mail.Enabled = truthy(v)
+	}
 	if getenv("NO_COLOR") != "" {
 		cfg.Output.Color = "never"
 	}

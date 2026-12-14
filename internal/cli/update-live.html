@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>phone-status update</title>
+<title>phone-status</title>
 <style>
   html, body { height: 100%; margin: 0; }
   body { background: #0d1117; color: #e6edf3; font: 14px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -19,21 +19,27 @@
 </style>
 </head>
 <body>
-<header><h1>phone-status · update</h1><span id="state">starting…</span></header>
+<header><h1 id="title">phone-status</h1><span id="state">starting…</span></header>
 <pre id="log"></pre>
 <script>
 (() => {
   const log = document.getElementById('log');
   const state = document.getElementById('state');
+  // /update/live polls /update/log, /mail/live polls /mail/log.
+  const endpoint = location.pathname.replace(/\/live$/, '/log');
+  const kind = location.pathname.split('/')[1] || 'update';
+  document.title = 'phone-status · ' + kind;
+  document.getElementById('title').textContent = 'phone-status · ' + kind;
   let offset = 0;
   const paint = (s) => {
     state.textContent = s.state;
-    state.className = s.running ? 'running' : (/exit 0$/.test(s.state) ? 'ok' : 'failed');
+    // running while it works; red when the state mentions a failure.
+    state.className = s.running ? 'running' : (/fail|exit [1-9]/i.test(s.state) ? 'failed' : 'ok');
   };
   const nearBottom = () => log.scrollHeight - log.scrollTop - log.clientHeight < 40;
   const tick = async () => {
     try {
-      const res = await fetch('/update/log?offset=' + offset, { cache: 'no-store' });
+      const res = await fetch(endpoint + '?offset=' + offset, { cache: 'no-store' });
       const d = await res.json();
       if (d.reset) log.textContent = '';
       if (d.text) {

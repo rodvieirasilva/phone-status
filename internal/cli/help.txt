@@ -7,6 +7,7 @@ Commands:
   stats       One-shot stats snapshot (default)
   services    Check configured TCP services
   updates     Check configured apps for new releases
+  mail        Mail backup status (accounts, last sync, mbsync update)
   update      Update phone-status itself
   serve       Serve stats over HTTP (Glance-compatible /stats)
   config      Show or create the config file

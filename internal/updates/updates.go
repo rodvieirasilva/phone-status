@@ -84,6 +84,48 @@ func (c Client) Latest(ctx context.Context, repo string) (Release, error) {
 	return r, nil
 }
 
+// HeadCommit returns the current commit sha of a branch (used to tell whether
+// a build from a fork branch is outdated).
+func (c Client) HeadCommit(ctx context.Context, repo, branch string) (string, error) {
+	base := c.BaseURL
+	if base == "" {
+		base = "https://api.github.com"
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet,
+		strings.TrimRight(base, "/")+"/repos/"+repo+"/commits/"+branch, nil)
+	if err != nil {
+		return "", err
+	}
+	ua := c.UserAgent
+	if ua == "" {
+		ua = "phone-status"
+	}
+	req.Header.Set("User-Agent", ua)
+	req.Header.Set("Accept", "application/vnd.github+json")
+	if c.Token != "" {
+		req.Header.Set("Authorization", "Bearer "+c.Token)
+	}
+	client := c.HTTP
+	if client == nil {
+		client = http.DefaultClient
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("github: %s", resp.Status)
+	}
+	var commit struct {
+		SHA string `json:"sha"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&commit); err != nil {
+		return "", err
+	}
+	return commit.SHA, nil
+}
+
 // LatestFor implements Getter for GitHub releases.
 func (c Client) LatestFor(ctx context.Context, check config.Check) (Release, error) {
 	return c.Latest(ctx, check.Repo)

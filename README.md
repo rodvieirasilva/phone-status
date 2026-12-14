@@ -92,7 +92,7 @@ version_file = "/data/adb/glance/VERSION"
 enabled = true
 source = "github"
 repo = "rodvieirasilva/phone-status"
-check_interval = "30m"
+check_interval = "24h"  # how often releases are re-checked
 
 [waxum]                 # WhatsApp watcher: /status and the waxum connection
 url = "http://127.0.0.1:3451"
@@ -150,6 +150,8 @@ rate limit) and `NO_COLOR`.
 
 `/stats` never waits on GitHub: release checks run in the background and the
 last result is served (the first response after startup says `checking`).
+`update.check_interval` (default daily) decides how often they are repeated;
+`mail.update_check_interval` does the same for the mbsync source check.
 
 `/webhook/waxum` sends a WhatsApp reply, so it is a mutating route. It is
 protected by waxum's HMAC signature when `waxum.webhook_secret` is set

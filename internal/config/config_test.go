@@ -139,6 +139,16 @@ func TestValidateErrors(t *testing.T) {
 	}
 }
 
+func TestUpdateDefaultsAreDaily(t *testing.T) {
+	cfg := Defaults()
+	if cfg.Update.CheckInterval.Value() != 24*time.Hour {
+		t.Fatalf("update.check_interval = %v", cfg.Update.CheckInterval.Value())
+	}
+	if cfg.Mail.UpdateCheckInterval.Value() != 24*time.Hour {
+		t.Fatalf("mail.update_check_interval = %v", cfg.Mail.UpdateCheckInterval.Value())
+	}
+}
+
 func TestWaxumAndAlertsDefaults(t *testing.T) {
 	cfg := Defaults()
 	if cfg.Waxum.URL != "http://127.0.0.1:3451" || cfg.Waxum.Command != "/status" {

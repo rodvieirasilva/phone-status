@@ -76,6 +76,8 @@ func (a *App) Run(args []string) int {
 		return a.cmdServices(args[1:])
 	case "updates":
 		return a.cmdUpdates(args[1:])
+	case "mail":
+		return a.cmdMail(args[1:])
 	case "update":
 		return a.cmdUpdate(args[1:])
 	case "serve":

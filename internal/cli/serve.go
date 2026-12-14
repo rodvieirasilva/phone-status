@@ -60,6 +60,9 @@ func (a *App) cmdServe(args []string) int {
 	}()
 	go a.refreshUpdateCache(cfg)
 	srv.startRefresh() // warm the release-check cache for /stats and /status
+	if cfg.Mail.Enabled {
+		srv.startMailRefresh() // warm the mail status (and its update check)
+	}
 	if cfg.Waxum.RegisterWebhook {
 		go a.registerWaxumWebhook(ctx, cfg)
 	}

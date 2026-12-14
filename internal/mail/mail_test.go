@@ -1,0 +1,204 @@
+package mail
+
+import (
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+func write(t *testing.T, base, name, content string) {
+	t.Helper()
+	p := filepath.Join(base, name)
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func fixture(t *testing.T) string {
+	t.Helper()
+	base := t.TempDir()
+	write(t, base, "accounts.json", `{"b@example.com":{"refresh_token":"secret-b"},"a@example.com":{"refresh_token":"secret-a"}}`)
+	write(t, base, "state/status", "failed 2026-12-13 21:30:13\nmalformed journal entry\n")
+	write(t, base, "state/last-success", "1765600000")
+	write(t, base, "state/build-id", "repo=v1.5.1-13-ge8a7163\nsource=repo\nbuilt=2026-12-13T20:47:48Z\n")
+	write(t, base, "Maildir/a@example.com/INBOX/cur/1.eml", "x")
+	write(t, base, "Maildir/a@example.com/INBOX/cur/2.eml", "x")
+	write(t, base, "Maildir/b@example.com/INBOX/cur/3.eml", "x")
+	return base
+}
+
+func TestStatus(t *testing.T) {
+	base := fixture(t)
+	r := New(base, 6*time.Hour)
+	r.Now = func() time.Time { return time.Unix(1765600000, 0).Add(2 * time.Hour) }
+	st := r.Status()
+
+	if !st.Found || len(st.Accounts) != 2 {
+		t.Fatalf("accounts: %+v", st)
+	}
+	if st.Accounts[0].Name != "a@example.com" || st.Accounts[0].Messages != 2 || st.Accounts[1].Messages != 1 {
+		t.Fatalf("per account: %+v", st.Accounts)
+	}
+	if st.Messages != 3 {
+		t.Fatalf("total: %d (status file says none, archive has 3)", st.Messages)
+	}
+	if st.LastRun != "failed" || st.LastRunAt != "2026-12-13 21:30:13" || !strings.Contains(st.LastRunMessage, "malformed") {
+		t.Fatalf("last run: %+v", st)
+	}
+	if st.Stale || st.LastSuccessAge != "2h0m" {
+		t.Fatalf("fresh success: stale=%v age=%q", st.Stale, st.LastSuccessAge)
+	}
+	if st.MbsyncVersion != "v1.5.1-13-ge8a7163" || st.MbsyncBuiltAt != "2026-12-13T20:47:48Z" {
+		t.Fatalf("build: %+v", st)
+	}
+	if !strings.Contains(st.StatusText, "FAILED") || st.LastSuccessText == "never" {
+		t.Fatalf("render: %+v", st)
+	}
+	if !strings.Contains(st.LastSuccessText, "ago)") {
+		t.Fatalf("last success text: %q", st.LastSuccessText)
+	}
+}
+
+func TestStatusStale(t *testing.T) {
+	base := fixture(t)
+	r := New(base, time.Hour)
+	r.Now = func() time.Time { return time.Unix(1765600000, 0).Add(3 * time.Hour) }
+	st := r.Status()
+	if !st.Stale || !strings.Contains(st.LastSuccessText, "stale") {
+		t.Fatalf("expected stale: %+v", st)
+	}
+	write(t, base, "state/status", "ok 2026-12-13 21:30:13 messages=42\n")
+	st = r.Status()
+	// The live archive walk wins over the count frozen in the status file.
+	if !strings.Contains(st.StatusText, "STALE") || st.Messages != 3 {
+		t.Fatalf("ok status: %+v", st)
+	}
+}
+
+func TestStatusMissing(t *testing.T) {
+	st := New(filepath.Join(t.TempDir(), "nope"), time.Hour).Status()
+	if st.Found || st.StatusText != "no sync recorded yet" || st.LastSuccessText != "never" {
+		t.Fatalf("missing dir: %+v", st)
+	}
+	if (New("", time.Hour)).Status().Found {
+		t.Fatal("empty path must not be found")
+	}
+}
+
+func TestStatusNoStatusFile(t *testing.T) {
+	base := t.TempDir()
+	write(t, base, "accounts.json", `{}`)
+	st := New(base, time.Hour).Status()
+	if !st.Found || st.StatusText != "no sync recorded yet" || len(st.Accounts) != 0 {
+		t.Fatalf("empty backup: %+v", st)
+	}
+	write(t, base, "accounts.json", "not json")
+	if (New(base, time.Hour)).Status().Accounts == nil {
+		t.Fatal("accounts must be an empty slice, not nil")
+	}
+}
+
+func TestStatusWalkError(t *testing.T) {
+	r := New("/base", time.Hour)
+	r.ReadFile = func(string) ([]byte, error) { return []byte(`{"a":{}}`), nil }
+	r.WalkDir = func(string, fs.WalkDirFunc) error { return errors.New("boom") }
+	st := r.Status()
+	if !st.Found || st.Accounts[0].Messages != 0 {
+		t.Fatalf("walk error must not abort: %+v", st)
+	}
+}
+
+func TestRunningWithFakeLock(t *testing.T) {
+	r := New(t.TempDir(), time.Hour)
+	r.TryLock = func(string) (bool, error) { return false, nil }
+	if !r.running() {
+		t.Fatal("a held lock must report running")
+	}
+	r.TryLock = func(string) (bool, error) { return true, nil }
+	if r.running() {
+		t.Fatal("a free lock must not report running")
+	}
+	r.TryLock = nil
+	if r.running() {
+		t.Fatal("no lock function: not running")
+	}
+}
+
+func TestSetUpdate(t *testing.T) {
+	st := Status{UpdateText: "update check off"}
+	u := CompareBuild("v1.5.1-13-ge8a7163", "8a1ccdb", time.Now())
+	st.SetUpdate(u)
+	if st.Update.State != "available" || st.UpdateText != u.Text {
+		t.Fatalf("SetUpdate: %+v text=%q", st.Update, st.UpdateText)
+	}
+}
+
+func TestCompareBuild(t *testing.T) {
+	now := time.Unix(1765600000, 0)
+	u := CompareBuild("v1.5.1-13-ge8a7163", "e8a7163000000000000000000000000000000000", now)
+	if u.State != "ok" || !strings.Contains(u.Text, "up to date") {
+		t.Fatalf("same commit: %+v", u)
+	}
+	u = CompareBuild("v1.5.1-13-ge8a7163", "8a1ccdb0000000000000000000000000000000000", now)
+	if u.State != "available" || !strings.Contains(u.Text, "e8a7163 -> 8a1ccdb") || u.CheckedAt == "" {
+		t.Fatalf("newer: %+v", u)
+	}
+	if u := CompareBuild("", "abc", now); u.State != "unknown" {
+		t.Fatalf("no build: %+v", u)
+	}
+	if u := CompareBuild("v1.5.1", "abc", now); u.State != "unknown" || !strings.Contains(u.Text, "no commit") {
+		t.Fatalf("tag-only build: %+v", u)
+	}
+	if u := CompareBuild("v1.5.1-13-ge8a7163", "", now); u.State != "unknown" {
+		t.Fatalf("no latest: %+v", u)
+	}
+}
+
+func TestNextRun(t *testing.T) {
+	base := time.Date(2026, 12, 13, 22, 7, 30, 0, time.Local)
+	next := NextRun(base, 15*time.Minute)
+	if want := time.Date(2026, 12, 13, 22, 15, 0, 0, time.Local); !next.Equal(want) {
+		t.Fatalf("next = %s, want %s", next, want)
+	}
+	if got := NextRun(base, time.Hour); !got.Equal(time.Date(2026, 12, 13, 23, 0, 0, 0, time.Local)) {
+		t.Fatalf("hourly: %s", got)
+	}
+	if !NextRun(base, 0).IsZero() {
+		t.Fatal("interval 0 means no schedule")
+	}
+
+	r := New(fixture(t), time.Hour)
+	r.Interval = 15 * time.Minute
+	r.Now = func() time.Time { return base }
+	st := r.Status()
+	if st.NextRunIn != "7m" || !strings.HasPrefix(st.NextRunText, "next run 22:15") {
+		t.Fatalf("next run: %q in %q", st.NextRunText, st.NextRunIn)
+	}
+	r.Interval = 0
+	if st := r.Status(); st.NextRunText != "next run off" {
+		t.Fatalf("no schedule: %q", st.NextRunText)
+	}
+}
+
+func TestShortDuration(t *testing.T) {
+	cases := map[time.Duration]string{
+		30 * time.Second: "0m",
+		5 * time.Minute:  "5m",
+		2 * time.Hour:    "2h0m",
+		26 * time.Hour:   "1d2h",
+		-1 * time.Hour:   "0m",
+		90 * time.Minute: "1h30m",
+	}
+	for d, want := range cases {
+		if got := shortDuration(d); got != want {
+			t.Errorf("shortDuration(%v) = %q, want %q", d, got, want)
+		}
+	}
+}
