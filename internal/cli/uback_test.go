@@ -59,7 +59,7 @@ func TestUbackCommand(t *testing.T) {
 		t.Fatalf("code=%d err=%s", code, errBuf)
 	}
 	text := out.String()
-	for _, want := range []string{"UBack", "not running", "history"} {
+	for _, want := range []string{"UBack", "not running", "last run", "last success"} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("output misses %q:\n%s", want, text)
 		}

@@ -107,8 +107,22 @@ func TestStatus(t *testing.T) {
 	if st.LastSuccessAge != "1h30m" || st.RunningText != "not running" {
 		t.Fatalf("render: %+v", st)
 	}
-	if !strings.Contains(st.LastRunText, "last success 1h30m ago") {
-		t.Fatalf("last run text: %q", st.LastRunText)
+	if strings.Contains(st.LastRunText, "last success") {
+		t.Fatalf("last run and last success are separate lines: %q", st.LastRunText)
+	}
+	if !strings.HasSuffix(st.LastSuccessText, "(1h30m ago)") {
+		t.Fatalf("last success text: %q", st.LastSuccessText)
+	}
+}
+
+func TestLastSuccessNever(t *testing.T) {
+	dir := t.TempDir()
+	writePrefs(t, dir, `<map><long name="lastRunAtMs" value="1797210700222" /></map>`)
+	r := New(dir, "p")
+	r.NotificationCommand, r.VersionCommand, r.ServiceCommand = nil, nil, nil
+	st := r.Status()
+	if st.LastSuccessText != "never" || !strings.Contains(st.LastRunText, "at ") {
+		t.Fatalf("no success recorded: %+v", st)
 	}
 }
 

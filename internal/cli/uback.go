@@ -77,7 +77,8 @@ func (a *App) cmdUback(args []string) int {
 	if st.DetailText != "" {
 		a.printfStdout("         %s\n", st.DetailText)
 	}
-	a.printfStdout("history  %s\n", st.LastRunText)
+	a.printfStdout("last run %s\n", st.LastRunText)
+	a.printfStdout("last success %s\n", st.LastSuccessText)
 	a.printfStdout("version  %s · %s\n", orDash(st.Version), st.UpdateText)
 	return 0
 }

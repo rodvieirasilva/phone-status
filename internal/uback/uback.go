@@ -47,12 +47,14 @@ type Status struct {
 	LastSuccessAge string `json:"last_success_age,omitempty"`
 	TotalRuns      int64  `json:"total_runs,omitempty"`
 
-	// Pre-rendered lines for templates and messages.
-	RunningText  string `json:"running_text"`
-	ProgressText string `json:"progress_text"`
-	DetailText   string `json:"detail_text"`
-	LastRunText  string `json:"last_run_text"`
-	UpdateText   string `json:"update_text"`
+	// Pre-rendered lines for templates and messages, in display order:
+	// running, progress, detail, last run, last success.
+	RunningText     string `json:"running_text"`
+	ProgressText    string `json:"progress_text"`
+	DetailText      string `json:"detail_text"`
+	LastRunText     string `json:"last_run_text"`
+	LastSuccessText string `json:"last_success_text"`
+	UpdateText      string `json:"update_text"`
 }
 
 // SetUpdate stores the update check result, keeping the rendered line in
@@ -389,14 +391,15 @@ func (r Reader) render(st *Status) {
 	if st.ProgressText == "" {
 		st.ProgressText = "no progress reported"
 	}
-	last := "no run recorded yet"
+	st.LastRunText = "no run recorded yet"
 	if st.LastRunAt != "" {
-		last = "last run " + st.LastRunStatus + " at " + localTime(st.LastRunAt)
+		st.LastRunText = "last run " + st.LastRunStatus + " at " + localTime(st.LastRunAt)
 	}
-	if st.LastSuccessAge != "" {
-		last += " · last success " + st.LastSuccessAge + " ago"
+	// Same shape as the mail backup's last_success_text.
+	st.LastSuccessText = "never"
+	if st.LastSuccess != "" {
+		st.LastSuccessText = localTime(st.LastSuccess) + " (" + st.LastSuccessAge + " ago)"
 	}
-	st.LastRunText = last
 }
 
 // localTime renders an RFC3339 timestamp as local HH:MM on its date.
