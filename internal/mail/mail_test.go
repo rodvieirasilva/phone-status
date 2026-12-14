@@ -147,7 +147,7 @@ func TestCompareBuild(t *testing.T) {
 		t.Fatalf("same commit: %+v", u)
 	}
 	u = CompareBuild("v1.5.1-13-ge8a7163", "8a1ccdb0000000000000000000000000000000000", now)
-	if u.State != "available" || !strings.Contains(u.Text, "e8a7163 -> 8a1ccdb") || u.CheckedAt == "" {
+	if u.State != "available" || !strings.HasPrefix(u.Text, "update available: e8a7163 -> 8a1ccdb") || u.CheckedAt == "" {
 		t.Fatalf("newer: %+v", u)
 	}
 	if u := CompareBuild("", "abc", now); u.State != "unknown" {
@@ -200,6 +200,40 @@ func TestRunningSince(t *testing.T) {
 	write(t, base, "state/running-since", "1797210000\n")
 	if st := r.Status(); !strings.HasPrefix(st.RunningSinceText, "since ") {
 		t.Fatalf("epoch only: %+v", st)
+	}
+}
+
+func TestMbsyncVersionFallback(t *testing.T) {
+	cases := map[string]string{
+		"isync 1.5.1-14-g8a1ccdb\n": "1.5.1-14-g8a1ccdb",
+		"isync 1.5.1":               "1.5.1",
+		"":                          "",
+		"no version here":           "",
+	}
+	for in, want := range cases {
+		if got := ParseMbsyncVersion(in); got != want {
+			t.Errorf("ParseMbsyncVersion(%q) = %q, want %q", in, got, want)
+		}
+	}
+
+	// build-id wins; the command only fills the gap.
+	base := fixture(t)
+	r := New(base, time.Hour)
+	r.MbsyncCommand = []string{"mbsync", "--version"}
+	r.Run = func([]string) ([]byte, error) { return []byte("isync 9.9.9\n"), nil }
+	if st := r.Status(); st.MbsyncVersion != "v1.5.1-13-ge8a7163" {
+		t.Fatalf("build-id must win: %q", st.MbsyncVersion)
+	}
+	if err := os.Remove(filepath.Join(base, "state", "build-id")); err != nil {
+		t.Fatal(err)
+	}
+	if st := r.Status(); st.MbsyncVersion != "9.9.9" {
+		t.Fatalf("fallback: %q", st.MbsyncVersion)
+	}
+	// A failing command leaves it empty.
+	r.Run = func([]string) ([]byte, error) { return nil, os.ErrNotExist }
+	if st := r.Status(); st.MbsyncVersion != "" {
+		t.Fatalf("failed command: %q", st.MbsyncVersion)
 	}
 }
 

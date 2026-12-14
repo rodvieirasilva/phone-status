@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"flag"
 
 	"github.com/rodvieirasilva/phone-status/internal/config"
@@ -15,8 +16,22 @@ func (a *App) ubackStatus(cfg config.Config) uback.Status {
 	}
 	reader := uback.New(cfg.Uback.StateDir, cfg.Uback.Package)
 	reader.NotificationCommand = cfg.Uback.NotificationCommand
+	reader.VersionCommand = cfg.Uback.VersionCommand
 	reader.Now = a.Now
 	return reader.Status()
+}
+
+// ubackApplyUpdate checks the latest UBack release and stores the result.
+func (a *App) ubackApplyUpdate(ctx context.Context, cfg config.Config, st *uback.Status) {
+	if !st.Installed || cfg.Uback.UpdateRepo == "" {
+		return
+	}
+	rel, err := a.newUpdateClient(cfg.Update.Timeout.Value()).Latest(ctx, cfg.Uback.UpdateRepo)
+	if err != nil {
+		st.SetUpdate(uback.Update{State: "unknown", Text: "update check failed: " + err.Error(), Current: st.Version})
+		return
+	}
+	st.SetUpdate(uback.CompareVersion(st.Version, rel.Tag))
 }
 
 func (a *App) cmdUback(args []string) int {
@@ -24,6 +39,7 @@ func (a *App) cmdUback(args []string) int {
 	fs.SetOutput(a.Stderr)
 	var g globalOpts
 	g.register(fs)
+	noUpdate := fs.Bool("no-update", false, "skip the UBack release check")
 	if ok, code := parseFlags(fs, args); !ok {
 		return code
 	}
@@ -32,6 +48,11 @@ func (a *App) cmdUback(args []string) int {
 		return a.fail("%v", err)
 	}
 	st := a.ubackStatus(cfg)
+	if !*noUpdate {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*cfg.Update.Timeout.Value())
+		defer cancel()
+		a.ubackApplyUpdate(ctx, cfg, &st)
+	}
 	if cfg.Output.Format == "json" {
 		if err := output.JSON(a.Stdout, st); err != nil {
 			return a.fail("%v", err)
@@ -53,5 +74,6 @@ func (a *App) cmdUback(args []string) int {
 		a.printfStdout("         %s\n", st.DetailText)
 	}
 	a.printfStdout("history  %s\n", st.LastRunText)
+	a.printfStdout("version  %s · %s\n", orDash(st.Version), st.UpdateText)
 	return 0
 }

@@ -73,9 +73,11 @@ func Defaults() Config {
 			RefreshInterval: Duration(time.Minute),
 			SyncInterval:    Duration(15 * time.Minute), // the cron cadence
 			SyncTimeout:     Duration(55 * time.Minute),
-			UpdateSource:    SourceGitHub,
-			UpdateRepo:      "rodvieirasilva/isync",
-			UpdateBranch:    "android",
+			// Fallback for the mbsync version when state/build-id is absent.
+			MbsyncCommand: []string{"/data/data/com.termux/files/home/.local/bin/mbsync", "--version"},
+			UpdateSource:  SourceGitHub,
+			UpdateRepo:    "rodvieirasilva/isync",
+			UpdateBranch:  "android",
 			// The branch head rarely moves; a daily check keeps the
 			// unauthenticated GitHub rate limit (60/h) comfortable.
 			UpdateCheckInterval: Duration(24 * time.Hour),
@@ -85,7 +87,11 @@ func Defaults() Config {
 			Package:             "uback.rodvieirasilva.github.io",
 			StateDir:            "/data/data/uback.rodvieirasilva.github.io",
 			NotificationCommand: []string{"dumpsys", "notification", "--noredact"},
+			VersionCommand:      []string{"dumpsys", "package"},
 			RefreshInterval:     Duration(15 * time.Second),
+			UpdateSource:        SourceGitHub,
+			UpdateRepo:          "rodvieirasilva/uback",
+			UpdateCheckInterval: Duration(24 * time.Hour),
 		},
 		Output: Output{Format: "text", Color: "auto"},
 	}

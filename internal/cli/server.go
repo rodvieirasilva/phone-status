@@ -48,6 +48,9 @@ type server struct {
 	mailHeadErr    string
 	ubackAt        time.Time
 	ubackStatus    *uback.Status
+	ubackTag       string
+	ubackTagAt     time.Time
+	ubackTagErr    string
 }
 
 func newServer(cfg config.Config, a *App) *server {
@@ -189,16 +192,44 @@ func (s *server) ubackView() *uback.Status {
 		return st
 	}
 	fresh := s.app.ubackStatus(s.cfg)
-	if !fresh.Installed {
-		s.mu.Lock()
-		s.ubackStatus, s.ubackAt = &fresh, time.Now()
-		s.mu.Unlock()
-		return nil
+	if fresh.Installed {
+		s.applyUbackUpdate(&fresh)
 	}
 	s.mu.Lock()
 	s.ubackStatus, s.ubackAt = &fresh, time.Now()
 	s.mu.Unlock()
+	if !fresh.Installed {
+		return nil
+	}
 	return &fresh
+}
+
+// applyUbackUpdate checks the latest UBack release, cached for
+// uback.update_check_interval (failures included).
+func (s *server) applyUbackUpdate(st *uback.Status) {
+	s.mu.Lock()
+	tag, tagAt, tagErr := s.ubackTag, s.ubackTagAt, s.ubackTagErr
+	s.mu.Unlock()
+	if time.Since(tagAt) > s.cfg.Uback.UpdateCheckInterval.Value() {
+		ctx, cancel := context.WithTimeout(context.Background(), s.cfg.Update.Timeout.Value())
+		rel, err := s.app.newUpdateClient(s.cfg.Update.Timeout.Value()).Latest(ctx, s.cfg.Uback.UpdateRepo)
+		cancel()
+		s.mu.Lock()
+		s.ubackTagAt = time.Now()
+		if err != nil {
+			s.ubackTag, s.ubackTagErr = "", err.Error()
+		} else {
+			s.ubackTag, s.ubackTagErr = rel.Tag, ""
+		}
+		tag, tagErr = s.ubackTag, s.ubackTagErr
+		s.mu.Unlock()
+	}
+	switch {
+	case tag != "":
+		st.SetUpdate(uback.CompareVersion(st.Version, tag))
+	case tagErr != "":
+		st.SetUpdate(uback.Update{State: "unknown", Text: "update check failed: " + tagErr, Current: st.Version})
+	}
 }
 
 // updates returns the cached release check and refreshes it in the

@@ -43,13 +43,14 @@ func ubackServer(t *testing.T, dir string) *server {
 	cfg.Mail.Enabled = false
 	cfg.Uback.StateDir = dir
 	cfg.Uback.NotificationCommand = nil // no dumpsys in tests
+	cfg.Uback.VersionCommand = nil
 	app, _, _ := newTestApp(t, "")
 	return newServer(cfg, app)
 }
 
 func TestUbackCommand(t *testing.T) {
 	cfgPath := filepath.Join(t.TempDir(), "config.toml")
-	content := "[mail]\nenabled = false\n[uback]\nstate_dir = " + jsonString(ubackFixture(t)) + "\nnotification_command = []\n"
+	content := "[mail]\nenabled = false\n[uback]\nstate_dir = " + jsonString(ubackFixture(t)) + "\nnotification_command = []\nversion_command = []\n"
 	if err := os.WriteFile(cfgPath, []byte(content), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -78,7 +79,7 @@ func TestUbackCommand(t *testing.T) {
 
 	// Missing app dir: a friendly line, exit 0.
 	cfgPath2 := filepath.Join(t.TempDir(), "config.toml")
-	if err := os.WriteFile(cfgPath2, []byte("[uback]\nstate_dir = \"/nope\"\nnotification_command = []\n"), 0o644); err != nil {
+	if err := os.WriteFile(cfgPath2, []byte("[uback]\nstate_dir = \"/nope\"\nnotification_command = []\nversion_command = []\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	app, out, _ = newTestApp(t, "")
@@ -110,6 +111,63 @@ func TestUbackInStats(t *testing.T) {
 	s.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/stats", nil))
 	if !strings.Contains(rec.Body.String(), `"uback"`) {
 		t.Fatal("cached uback missing")
+	}
+}
+
+func TestUbackUpdateCheckInStats(t *testing.T) {
+	calls := 0
+	gh := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/repos/o/uback/releases/latest" {
+			http.NotFound(w, r)
+			return
+		}
+		calls++
+		_, _ = w.Write([]byte(`{"tag_name":"v1.4.0"}`))
+	}))
+	defer gh.Close()
+
+	cfg := config.Defaults()
+	cfg.Update.Enabled = false
+	cfg.Services = nil
+	cfg.Mail.Enabled = false
+	cfg.Uback.StateDir = ubackFixture(t)
+	cfg.Uback.NotificationCommand = nil
+	// The package is appended, so it lands in $0 of sh -c.
+	cfg.Uback.VersionCommand = []string{"sh", "-c", "echo versionName=1.3.0"}
+	cfg.Uback.UpdateRepo = "o/uback"
+	cfg.Uback.UpdateCheckInterval = config.Duration(time.Hour)
+	cfg.Uback.RefreshInterval = config.Duration(time.Nanosecond)
+	app, _, _ := newTestApp(t, gh.URL)
+	s := newServer(cfg, app)
+
+	read := func() map[string]any {
+		rec := httptest.NewRecorder()
+		s.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/stats", nil))
+		var snap map[string]any
+		if err := json.Unmarshal(rec.Body.Bytes(), &snap); err != nil {
+			t.Fatal(err)
+		}
+		view, _ := snap["uback"].(map[string]any)
+		return view
+	}
+	view := read()
+	if view["version"] != "1.3.0" || !strings.Contains(view["update_text"].(string), "update available: 1.3.0 -> v1.4.0") {
+		t.Fatalf("update view: %v", view)
+	}
+	read()
+	if calls != 1 {
+		t.Fatalf("release check must be cached, calls=%d", calls)
+	}
+
+	// A failing check is reported and cached too.
+	s.cfg.Uback.UpdateRepo = "o/missing"
+	s.mu.Lock()
+	s.ubackTagAt = time.Time{}
+	s.mu.Unlock()
+	cfg.Uback.RefreshInterval = config.Duration(time.Nanosecond)
+	view = read()
+	if !strings.Contains(view["update_text"].(string), "update check failed") {
+		t.Fatalf("failed check: %v", view)
 	}
 }
 

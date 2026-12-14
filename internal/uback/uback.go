@@ -13,12 +13,24 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/rodvieirasilva/phone-status/internal/updates"
 )
+
+// Update is the installed app compared to its latest GitHub release.
+type Update struct {
+	State   string `json:"state"` // ok | available | unknown | disabled
+	Current string `json:"current,omitempty"`
+	Latest  string `json:"latest,omitempty"`
+	Text    string `json:"text"`
+}
 
 // Status is what UBack is doing and how the last run went.
 type Status struct {
 	Installed bool   `json:"installed"`
 	Running   bool   `json:"running"`
+	Version   string `json:"version,omitempty"`
+	Update    Update `json:"update"`
 	Title     string `json:"title,omitempty"`
 	Summary   string `json:"summary,omitempty"`
 	Detail    string `json:"detail,omitempty"`
@@ -35,6 +47,31 @@ type Status struct {
 	ProgressText string `json:"progress_text"`
 	DetailText   string `json:"detail_text"`
 	LastRunText  string `json:"last_run_text"`
+	UpdateText   string `json:"update_text"`
+}
+
+// SetUpdate stores the update check result, keeping the rendered line in
+// sync.
+func (st *Status) SetUpdate(u Update) {
+	st.Update = u
+	st.UpdateText = u.Text
+}
+
+// CompareVersion returns the Update for the installed version against the
+// latest release tag.
+func CompareVersion(current, latest string) Update {
+	u := Update{State: "unknown", Text: "update unknown", Current: current, Latest: latest}
+	if current == "" || latest == "" {
+		return u
+	}
+	if updates.Newer(current, latest) {
+		u.State = "available"
+		u.Text = "update available: " + current + " -> " + latest
+		return u
+	}
+	u.State = "ok"
+	u.Text = "up to date (" + current + ")"
+	return u
 }
 
 // Reader reads UBack's state on the phone.
@@ -45,9 +82,11 @@ type Reader struct {
 	Package string
 	// NotificationCommand prints dumpsys-like notification output.
 	NotificationCommand []string
-	ReadFile            func(string) ([]byte, error)
-	Run                 func([]string) ([]byte, error)
-	Now                 func() time.Time
+	// VersionCommand is run with the package appended to read versionName.
+	VersionCommand []string
+	ReadFile       func(string) ([]byte, error)
+	Run            func([]string) ([]byte, error)
+	Now            func() time.Time
 }
 
 // New returns a Reader with the real filesystem and exec.
@@ -56,6 +95,7 @@ func New(stateDir, pkg string) Reader {
 		StateDir:            stateDir,
 		Package:             pkg,
 		NotificationCommand: []string{"dumpsys", "notification", "--noredact"},
+		VersionCommand:      []string{"dumpsys", "package"},
 		ReadFile:            os.ReadFile,
 		Run: func(args []string) ([]byte, error) {
 			return exec.Command(args[0], args[1:]...).Output()
@@ -70,9 +110,10 @@ func (r Reader) now() time.Time {
 	return time.Now()
 }
 
-// Status reads the preferences (history) and the notification (live).
+// Status reads the preferences (history), the notification (live) and the
+// installed version.
 func (r Reader) Status() Status {
-	st := Status{Percent: -1}
+	st := Status{Percent: -1, Update: Update{State: "disabled", Text: "update check off"}}
 	prefs := r.prefs()
 	if prefs != nil {
 		st.Installed = true
@@ -88,8 +129,24 @@ func (r Reader) Status() Status {
 			}
 		}
 	}
+	if len(r.VersionCommand) > 0 && r.Run != nil && r.Package != "" {
+		args := append(append([]string{}, r.VersionCommand...), r.Package)
+		if out, err := r.Run(args); err == nil {
+			st.Version = parseVersion(string(out))
+		}
+	}
 	r.render(&st)
 	return st
+}
+
+// parseVersion finds "versionName=1.2.3" in dumpsys package output.
+func parseVersion(out string) string {
+	for _, line := range strings.Split(out, "\n") {
+		if v, ok := strings.CutPrefix(strings.TrimSpace(line), "versionName="); ok {
+			return strings.TrimSpace(v)
+		}
+	}
+	return ""
 }
 
 // prefs parses shared_prefs/uback_execution_state.xml. Nil when missing.
@@ -270,6 +327,7 @@ func extraInt(v string) (int, bool) {
 
 // render fills the display lines.
 func (r Reader) render(st *Status) {
+	st.UpdateText = st.Update.Text
 	if !st.Installed {
 		st.RunningText = "UBack not installed"
 		st.LastRunText = "no UBack state found"

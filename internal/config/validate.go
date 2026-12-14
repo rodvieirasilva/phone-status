@@ -173,6 +173,15 @@ func (c Config) Validate() error {
 		if len(c.Uback.NotificationCommand) > 0 && strings.TrimSpace(c.Uback.NotificationCommand[0]) == "" {
 			errs = append(errs, "uback.notification_command[0] must not be empty")
 		}
+		if len(c.Uback.VersionCommand) > 0 && strings.TrimSpace(c.Uback.VersionCommand[0]) == "" {
+			errs = append(errs, "uback.version_command[0] must not be empty")
+		}
+		if c.Uback.UpdateCheckInterval <= 0 {
+			errs = append(errs, "uback.update_check_interval must be positive")
+		}
+		if c.Uback.UpdateRepo != "" && strings.TrimSpace(c.Uback.UpdateSource) == "" {
+			errs = append(errs, "uback.update_source must not be empty when update_repo is set")
+		}
 	}
 	if c.Waxum.RegisterWebhook {
 		if strings.TrimSpace(c.Waxum.URL) == "" {

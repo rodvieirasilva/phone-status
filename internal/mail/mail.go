@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"sort"
 	"strconv"
@@ -69,9 +70,13 @@ type Reader struct {
 	StaleAfter time.Duration
 	// Interval is the cron cadence; when > 0 the next run time is shown.
 	Interval time.Duration
-	Now      func() time.Time
-	ReadFile func(string) ([]byte, error)
-	WalkDir  func(string, fs.WalkDirFunc) error
+	// MbsyncCommand prints the mbsync version ("isync 1.5.1-14-g...") and is
+	// only used when state/build-id is missing.
+	MbsyncCommand []string
+	Run           func([]string) ([]byte, error)
+	Now           func() time.Time
+	ReadFile      func(string) ([]byte, error)
+	WalkDir       func(string, fs.WalkDirFunc) error
 	// TryLock reports whether path can be locked right now (false means the
 	// sync holds it).
 	TryLock func(string) (bool, error)
@@ -85,6 +90,9 @@ func New(base string, staleAfter time.Duration) Reader {
 		ReadFile:   os.ReadFile,
 		WalkDir:    filepath.WalkDir,
 		TryLock:    tryLock,
+		Run: func(args []string) ([]byte, error) {
+			return exec.Command(args[0], args[1:]...).Output()
+		},
 	}
 }
 
@@ -279,6 +287,7 @@ func (r Reader) lastSuccess(st *Status) {
 }
 
 // mbsync reads state/build-id: repo=<git describe>, source=..., built=...
+// When the file is missing (a migrated state dir) it asks the binary.
 func (r Reader) mbsync(st *Status) {
 	for _, line := range strings.Split(r.readRaw("state/build-id"), "\n") {
 		key, value, ok := strings.Cut(strings.TrimSpace(line), "=")
@@ -292,6 +301,26 @@ func (r Reader) mbsync(st *Status) {
 			st.MbsyncBuiltAt = value
 		}
 	}
+	if st.MbsyncVersion == "" && len(r.MbsyncCommand) > 0 && r.Run != nil {
+		if out, err := r.Run(r.MbsyncCommand); err == nil {
+			st.MbsyncVersion = ParseMbsyncVersion(string(out))
+		}
+	}
+}
+
+// ParseMbsyncVersion extracts "1.5.1-14-g8a1ccdb" from "isync 1.5.1-14-g...".
+func ParseMbsyncVersion(out string) string {
+	fields := strings.Fields(out)
+	if len(fields) == 0 {
+		return ""
+	}
+	line := strings.SplitN(out, "\n", 2)[0]
+	for _, f := range strings.Fields(line) {
+		if f != "" && f[0] >= '0' && f[0] <= '9' && strings.Contains(f, ".") {
+			return f
+		}
+	}
+	return ""
 }
 
 // shortDuration renders an age compactly: 3m, 5h12m, 2d4h.
@@ -336,11 +365,11 @@ func CompareBuild(buildValue, latestSHA string, now time.Time) Update {
 	u.CheckedAt = now.Format(time.RFC3339)
 	if strings.HasPrefix(latestSHA, hash) {
 		u.State = "ok"
-		u.Text = "mbsync up to date (" + hash + ")"
+		u.Text = "up to date (" + hash + ")"
 		return u
 	}
 	u.State = "available"
-	u.Text = "mbsync update available: " + hash + " -> " + u.Latest
+	u.Text = "update available: " + hash + " -> " + u.Latest
 	return u
 }
 

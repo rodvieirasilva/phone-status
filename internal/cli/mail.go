@@ -13,6 +13,7 @@ import (
 func (a *App) mailStatusLocal(cfg config.Config) mail.Status {
 	reader := mail.New(cfg.Mail.Path, cfg.Mail.StaleAfter.Value())
 	reader.Interval = cfg.Mail.SyncInterval.Value()
+	reader.MbsyncCommand = cfg.Mail.MbsyncCommand
 	reader.Now = a.Now
 	return reader.Status()
 }
@@ -78,7 +79,11 @@ func (a *App) cmdMail(args []string) int {
 		}
 		a.printfStdout("account      %-30s %6d messages  last %s\n", acc.Name, acc.Messages, last)
 	}
-	a.printfStdout("mbsync       %s built %s\n", orDash(st.MbsyncVersion), orDash(st.MbsyncBuiltAt))
+	built := st.MbsyncBuiltAt
+	if built == "" {
+		built = "unknown"
+	}
+	a.printfStdout("mbsync       %s built %s\n", orDash(st.MbsyncVersion), built)
 	a.printfStdout("update       %s\n", st.Update.Text)
 	return 0
 }

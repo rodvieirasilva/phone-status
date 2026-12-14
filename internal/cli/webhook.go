@@ -257,6 +257,9 @@ func (s *server) statusText() string {
 		if ub.Running {
 			fmt.Fprintf(&b, " · %s", ub.ProgressText)
 		}
+		if ub.Update.State == "available" {
+			fmt.Fprintf(&b, " · %s", ub.Update.Text)
+		}
 		b.WriteString("\n")
 	}
 	fmt.Fprintf(&b, "⏱️ up %s", snap.Uptime.Human)

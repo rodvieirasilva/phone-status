@@ -176,6 +176,7 @@ type Mail struct {
 	SyncInterval        Duration `toml:"sync_interval"`
 	SyncCommand         []string `toml:"sync_command"`
 	SyncTimeout         Duration `toml:"sync_timeout"`
+	MbsyncCommand       []string `toml:"mbsync_command"`
 	UpdateSource        string   `toml:"update_source"`
 	UpdateRepo          string   `toml:"update_repo"`
 	UpdateBranch        string   `toml:"update_branch"`
@@ -189,7 +190,11 @@ type Uback struct {
 	Package             string   `toml:"package"`
 	StateDir            string   `toml:"state_dir"`
 	NotificationCommand []string `toml:"notification_command"`
+	VersionCommand      []string `toml:"version_command"`
 	RefreshInterval     Duration `toml:"refresh_interval"`
+	UpdateSource        string   `toml:"update_source"`
+	UpdateRepo          string   `toml:"update_repo"`
+	UpdateCheckInterval Duration `toml:"update_check_interval"`
 }
 
 // Output configures rendering.

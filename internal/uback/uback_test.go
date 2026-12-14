@@ -154,6 +154,48 @@ func TestStatusMissing(t *testing.T) {
 	}
 }
 
+func TestVersionAndUpdate(t *testing.T) {
+	out := "Packages:\n  Package [uback.rodvieirasilva.github.io] (abc):\n    versionCode=12400 minSdk=26\n    versionName=1.4.0\n"
+	if got := parseVersion(out); got != "1.4.0" {
+		t.Fatalf("version: %q", got)
+	}
+	if got := parseVersion("no version here"); got != "" {
+		t.Fatalf("missing version: %q", got)
+	}
+
+	r := New(t.TempDir(), "p")
+	r.Run = func(args []string) ([]byte, error) {
+		if args[0] == "dumpsys" && args[1] == "package" && args[len(args)-1] == "p" {
+			return []byte(out), nil
+		}
+		return nil, os.ErrNotExist
+	}
+	st := r.Status()
+	if st.Version != "1.4.0" {
+		t.Fatalf("status version: %+v", st)
+	}
+
+	cases := []struct {
+		current, latest string
+		state           string
+	}{
+		{"1.4.0", "v1.4.0", "ok"},
+		{"1.3.0", "v1.4.0", "available"},
+		{"", "v1.4.0", "unknown"},
+		{"1.4.0", "", "unknown"},
+	}
+	for _, c := range cases {
+		u := CompareVersion(c.current, c.latest)
+		if u.State != c.state {
+			t.Errorf("CompareVersion(%q, %q) = %+v", c.current, c.latest, u)
+		}
+	}
+	st.SetUpdate(CompareVersion("1.3.0", "v1.4.0"))
+	if !strings.HasPrefix(st.UpdateText, "update available") || st.Update.State != "available" {
+		t.Fatalf("set update: %+v text=%q", st.Update, st.UpdateText)
+	}
+}
+
 func TestShortDuration(t *testing.T) {
 	cases := map[time.Duration]string{
 		30 * time.Second: "0m",
