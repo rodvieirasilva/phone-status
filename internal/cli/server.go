@@ -30,28 +30,29 @@ type server struct {
 	targets   []services.Target
 	client    updates.Client
 
-	mu             sync.Mutex
-	updApps        []updates.App
-	updAt          time.Time
-	updRefreshing  bool
-	updRunning     bool
-	updStarted     time.Time
-	updFinished    time.Time
-	updExit        int
-	handled        map[string]time.Time // waxum message ids already acted on
-	cursor         string               // newest group message seen by the poller
-	mailStatus     *mail.Status
-	mailAt         time.Time
-	mailRefreshing bool
-	mailHead       string
-	mailHeadAt     time.Time
-	mailHeadErr    string
-	ubackAt        time.Time
-	ubackStatus    *uback.Status
-	ubackTag       string
-	ubackTagURL    string
-	ubackTagAt     time.Time
-	ubackTagErr    string
+	mu              sync.Mutex
+	updApps         []updates.App
+	updAt           time.Time
+	updRefreshing   bool
+	updRunning      bool
+	updStarted      time.Time
+	updFinished     time.Time
+	updExit         int
+	handled         map[string]time.Time // waxum message ids already acted on
+	cursor          string               // newest group message seen by the poller
+	mailStatus      *mail.Status
+	mailAt          time.Time
+	mailRefreshing  bool
+	mailHead        string
+	mailHeadAt      time.Time
+	mailHeadErr     string
+	ubackAt         time.Time
+	ubackStatus     *uback.Status
+	ubackRefreshing bool
+	ubackTag        string
+	ubackTagURL     string
+	ubackTagAt      time.Time
+	ubackTagErr     string
 }
 
 func newServer(cfg config.Config, a *App) *server {
@@ -96,16 +97,9 @@ func (s *server) mailView() *mail.Status {
 	if !fresh {
 		s.startMailRefresh()
 	}
-	if st == nil {
-		// First request: read the local state now (no network) so the
-		// dashboard is not empty while the update check runs.
-		local := s.app.mailStatus(context.Background(), s.cfg, false)
-		if !local.Found {
-			return nil
-		}
-		return &local
-	}
-	if !st.Found {
+	if st == nil || !st.Found {
+		// The first read happens in the background: /stats must never wait
+		// for the archive walk (Glance times the fetch out).
 		return nil
 	}
 	return st
@@ -190,21 +184,37 @@ func (s *server) ubackView() *uback.Status {
 	}
 	s.mu.Lock()
 	st, at := s.ubackStatus, s.ubackAt
+	stale := st == nil || time.Since(at) >= s.cfg.Uback.RefreshInterval.Value()
 	s.mu.Unlock()
-	if st != nil && time.Since(at) < s.cfg.Uback.RefreshInterval.Value() {
-		return st
+	if stale {
+		// dumpsys is slow: refresh in the background and serve the last
+		// value, so /stats never waits.
+		go s.refreshUbackStatus()
 	}
+	if st == nil || !st.Installed {
+		return nil
+	}
+	return st
+}
+
+// refreshUbackStatus reads UBack once and stores the result.
+func (s *server) refreshUbackStatus() {
+	s.mu.Lock()
+	if s.ubackRefreshing {
+		s.mu.Unlock()
+		return
+	}
+	s.ubackRefreshing = true
+	s.mu.Unlock()
+
 	fresh := s.app.ubackStatus(s.cfg)
 	if fresh.Installed {
 		s.applyUbackUpdate(&fresh)
 	}
 	s.mu.Lock()
 	s.ubackStatus, s.ubackAt = &fresh, time.Now()
+	s.ubackRefreshing = false
 	s.mu.Unlock()
-	if !fresh.Installed {
-		return nil
-	}
-	return &fresh
 }
 
 // applyUbackUpdate checks the latest UBack release, cached for

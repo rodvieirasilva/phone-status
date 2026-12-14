@@ -3,6 +3,7 @@
 package uback
 
 import (
+	"context"
 	"encoding/json"
 	"encoding/xml"
 	"fmt"
@@ -109,6 +110,9 @@ type Reader struct {
 	Now            func() time.Time
 }
 
+// commandTimeout bounds one dumpsys call.
+const commandTimeout = 5 * time.Second
+
 // New returns a Reader with the real filesystem and exec.
 func New(stateDir, pkg string) Reader {
 	return Reader{
@@ -119,7 +123,10 @@ func New(stateDir, pkg string) Reader {
 		ServiceCommand:      []string{"dumpsys", "activity", "services"},
 		ReadFile:            os.ReadFile,
 		Run: func(args []string) ([]byte, error) {
-			return exec.Command(args[0], args[1:]...).Output()
+			// dumpsys can stall; never let it hang the caller.
+			ctx, cancel := context.WithTimeout(context.Background(), commandTimeout)
+			defer cancel()
+			return exec.CommandContext(ctx, args[0], args[1:]...).Output()
 		},
 	}
 }

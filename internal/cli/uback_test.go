@@ -88,29 +88,35 @@ func TestUbackCommand(t *testing.T) {
 	}
 }
 
+// waitUback calls /stats until the (background-filled) uback view appears.
+func waitUback(t *testing.T, s *server) map[string]any {
+	t.Helper()
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		rec := httptest.NewRecorder()
+		s.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/stats", nil))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("code=%d", rec.Code)
+		}
+		var snap map[string]any
+		if err := json.Unmarshal(rec.Body.Bytes(), &snap); err != nil {
+			t.Fatal(err)
+		}
+		if ub, ok := snap["uback"].(map[string]any); ok {
+			return ub
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("uback never appeared: %v", snap)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
 func TestUbackInStats(t *testing.T) {
 	s := ubackServer(t, ubackFixture(t))
-	rec := httptest.NewRecorder()
-	s.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/stats", nil))
-	if rec.Code != http.StatusOK {
-		t.Fatalf("code=%d", rec.Code)
-	}
-	var snap map[string]any
-	if err := json.Unmarshal(rec.Body.Bytes(), &snap); err != nil {
-		t.Fatal(err)
-	}
-	ub, ok := snap["uback"].(map[string]any)
-	if !ok {
-		t.Fatalf("/stats must carry uback: %v", snap)
-	}
+	ub := waitUback(t, s)
 	if ub["installed"] != true || ub["running_text"] != "not running" {
 		t.Fatalf("uback view: %v", ub)
-	}
-	// Cached second read.
-	rec = httptest.NewRecorder()
-	s.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/stats", nil))
-	if !strings.Contains(rec.Body.String(), `"uback"`) {
-		t.Fatal("cached uback missing")
 	}
 }
 
@@ -122,7 +128,7 @@ func TestUbackUpdateCheckInStats(t *testing.T) {
 			return
 		}
 		calls++
-		_, _ = w.Write([]byte(`{"tag_name":"v1.4.0"}`))
+		_, _ = w.Write([]byte(`{"tag_name":"v1.4.0","html_url":"` + "http://" + r.Host + `/releases/tag/v1.4.0"}`))
 	}))
 	defer gh.Close()
 
@@ -140,21 +146,14 @@ func TestUbackUpdateCheckInStats(t *testing.T) {
 	app, _, _ := newTestApp(t, gh.URL)
 	s := newServer(cfg, app)
 
-	read := func() map[string]any {
-		rec := httptest.NewRecorder()
-		s.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/stats", nil))
-		var snap map[string]any
-		if err := json.Unmarshal(rec.Body.Bytes(), &snap); err != nil {
-			t.Fatal(err)
-		}
-		view, _ := snap["uback"].(map[string]any)
-		return view
-	}
-	view := read()
+	view := waitUback(t, s)
 	if view["version"] != "1.3.0" || !strings.Contains(view["update_text"].(string), "update available: 1.3.0 -> v1.4.0") {
 		t.Fatalf("update view: %v", view)
 	}
-	read()
+	if view["update"].(map[string]any)["url"] != gh.URL+"/releases/tag/v1.4.0" {
+		t.Fatalf("release url: %v", view["update"])
+	}
+	waitUback(t, s)
 	if calls != 1 {
 		t.Fatalf("release check must be cached, calls=%d", calls)
 	}
@@ -163,11 +162,17 @@ func TestUbackUpdateCheckInStats(t *testing.T) {
 	s.cfg.Uback.UpdateRepo = "o/missing"
 	s.mu.Lock()
 	s.ubackTagAt = time.Time{}
+	s.ubackAt = time.Time{}
 	s.mu.Unlock()
-	cfg.Uback.RefreshInterval = config.Duration(time.Nanosecond)
-	view = read()
-	if !strings.Contains(view["update_text"].(string), "update check failed") {
-		t.Fatalf("failed check: %v", view)
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		view = waitUback(t, s)
+		if strings.Contains(view["update_text"].(string), "update check failed") {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("failed check not reported: %v", view)
+		}
 	}
 }
 
@@ -179,9 +184,11 @@ func TestUbackNotInstalledIsOmitted(t *testing.T) {
 		t.Fatal("an uninstalled app must not appear in /stats")
 	}
 
-	// Disabled config: nil view, and the cache short-circuits.
-	s.cfg.Uback.Enabled = false
-	if s.ubackView() != nil {
+	// Disabled config: nil view without touching the phone.
+	off := ubackServer(t, ubackFixture(t))
+	off.cfg.Uback.Enabled = false
+	off.cfg.Uback.RefreshInterval = config.Duration(time.Hour)
+	if off.ubackView() != nil {
 		t.Fatal("disabled uback must return nil")
 	}
 }
@@ -189,12 +196,18 @@ func TestUbackNotInstalledIsOmitted(t *testing.T) {
 func TestUbackCache(t *testing.T) {
 	s := ubackServer(t, ubackFixture(t))
 	s.cfg.Uback.RefreshInterval = config.Duration(time.Hour)
+	s.refreshUbackStatus()
 	first := s.ubackView()
 	if first == nil {
-		t.Fatal("first read must return a view")
+		t.Fatal("a cached read must return a view")
 	}
 	// Within the interval the pointer is served from the cache.
 	if again := s.ubackView(); again != first {
 		t.Fatal("second read must come from the cache")
+	}
+	// A request never blocks: with no cache it returns nil immediately.
+	s2 := ubackServer(t, ubackFixture(t))
+	if s2.ubackView() != nil {
+		t.Fatal("the first request must not compute synchronously")
 	}
 }

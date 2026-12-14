@@ -65,6 +65,9 @@ func (a *App) cmdServe(args []string) int {
 	if cfg.Mail.Enabled {
 		srv.startMailRefresh() // warm the mail status (and its update check)
 	}
+	if cfg.Uback.Enabled {
+		go srv.refreshUbackStatus() // warm the UBack status (dumpsys is slow)
+	}
 	if cfg.Waxum.RegisterWebhook {
 		go a.registerWaxumWebhook(ctx, cfg)
 	}

@@ -133,30 +133,33 @@ func TestMailStatsAndLog(t *testing.T) {
 	base := mailFixture(t)
 	s := mailServer(t, base)
 
-	rec := httptest.NewRecorder()
-	s.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/stats", nil))
-	if rec.Code != http.StatusOK {
-		t.Fatalf("stats code=%d", rec.Code)
-	}
-	var snap map[string]any
-	if err := json.Unmarshal(rec.Body.Bytes(), &snap); err != nil {
-		t.Fatal(err)
-	}
-	mailView, ok := snap["mail"].(map[string]any)
-	if !ok {
-		t.Fatalf("/stats must carry mail: %v", snap)
+	// The view is filled in the background: poll until it appears.
+	deadline := time.Now().Add(2 * time.Second)
+	var mailView map[string]any
+	for {
+		rec := httptest.NewRecorder()
+		s.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/stats", nil))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("stats code=%d", rec.Code)
+		}
+		var snap map[string]any
+		if err := json.Unmarshal(rec.Body.Bytes(), &snap); err != nil {
+			t.Fatal(err)
+		}
+		if v, ok := snap["mail"].(map[string]any); ok {
+			mailView = v
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("mail never appeared in /stats: %v", snap)
+		}
+		time.Sleep(10 * time.Millisecond)
 	}
 	if mailView["accounts"] == nil || mailView["status_text"] == "" {
 		t.Fatalf("mail view: %v", mailView)
 	}
-	// Later requests are served from the cache.
-	rec = httptest.NewRecorder()
-	s.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/stats", nil))
-	if !strings.Contains(rec.Body.String(), `"accounts"`) {
-		t.Fatal("cached mail view missing")
-	}
 
-	rec = httptest.NewRecorder()
+	rec := httptest.NewRecorder()
 	s.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/mail/log?offset=5", nil))
 	var chunk updateLogChunk
 	if err := json.Unmarshal(rec.Body.Bytes(), &chunk); err != nil {
