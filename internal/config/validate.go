@@ -62,6 +62,11 @@ func (c Config) Validate() error {
 	if c.Stats.ServiceTimeout <= 0 {
 		errs = append(errs, "stats.service_timeout must be positive")
 	}
+	if c.Server.UpdateUser != "" && len(c.Server.UpdateCommand) > 1 {
+		// Android's su runs exactly one command argument; extra ones are
+		// mangled (the updater then fails with a bash syntax error).
+		errs = append(errs, "server.update_command must be a single executable when update_user is set")
+	}
 	if c.Alerts.Interval <= 0 {
 		errs = append(errs, "alerts.interval must be positive")
 	}

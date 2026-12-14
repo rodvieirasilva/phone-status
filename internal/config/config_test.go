@@ -125,6 +125,8 @@ func TestValidateErrors(t *testing.T) {
 	cfg.Update.CheckInterval = 0
 	cfg.Update.Timeout = 0
 	cfg.Stats.ServiceTimeout = 0
+	cfg.Server.UpdateUser = "u0"
+	cfg.Server.UpdateCommand = []string{"bash", "/x.sh"}
 	cfg.Waxum.Command = "status"
 	cfg.Waxum.CommandMatch = "fuzzy"
 	cfg.Waxum.Timeout = 0
