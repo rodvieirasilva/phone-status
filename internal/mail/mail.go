@@ -50,6 +50,11 @@ type Status struct {
 	MbsyncBuiltAt  string    `json:"mbsync_built_at,omitempty"`
 	Update         Update    `json:"update"`
 
+	// RunningSince is the raw state/running-since content while a sync holds
+	// the lock; RunningSinceText is its display form ("since 21:44").
+	RunningSince     string `json:"running_since,omitempty"`
+	RunningSinceText string `json:"running_since_text"`
+
 	// Pre-rendered lines so a dashboard template stays trivial.
 	StatusText      string `json:"status_text"`
 	LastSuccessText string `json:"last_success_text"`
@@ -125,6 +130,7 @@ func (r Reader) Status() Status {
 		st.Messages += a.Messages
 	}
 	st.Running = r.running()
+	r.runningSince(&st)
 	r.lastRun(&st)
 	r.lastSuccess(&st)
 	r.mbsync(&st)
@@ -201,6 +207,34 @@ func (r Reader) running() bool {
 	}
 	free, err := r.TryLock(filepath.Join(r.Base, "state", "mail-sync.lock"))
 	return err == nil && !free
+}
+
+// runningSince reads state/running-since while the sync holds the lock. The
+// file is "<epoch> <YYYY-MM-DD HH:MM:SS>"; the formatted time wins because it
+// is the phone's own timezone. Empty when the file is missing or unreadable.
+func (r Reader) runningSince(st *Status) {
+	if !st.Running {
+		return // a leftover file from a crashed run is ignored
+	}
+	line := r.read("state/running-since")
+	fields := strings.Fields(line)
+	if len(fields) == 0 {
+		return
+	}
+	var at time.Time
+	if epoch, err := strconv.ParseInt(fields[0], 10, 64); err == nil {
+		at = time.Unix(epoch, 0)
+	}
+	if len(fields) >= 3 {
+		if parsed, err := time.ParseInLocation("2006-01-02 15:04:05", fields[1]+" "+fields[2], at.Location()); err == nil {
+			at = parsed
+		}
+	}
+	if at.IsZero() {
+		return
+	}
+	st.RunningSince = line
+	st.RunningSinceText = "since " + at.Format("15:04")
 }
 
 // lastRun parses state/status: "ok <date> <time> messages=N" or

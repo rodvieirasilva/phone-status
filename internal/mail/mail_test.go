@@ -161,6 +161,48 @@ func TestCompareBuild(t *testing.T) {
 	}
 }
 
+func TestRunningSince(t *testing.T) {
+	base := fixture(t)
+	write(t, base, "state/running-since", "1797210000 2026-12-14 01:40:00\n")
+	r := New(base, time.Hour)
+	held := func(string) (bool, error) { return false, nil }
+	free := func(string) (bool, error) { return true, nil }
+
+	r.TryLock = held
+	st := r.Status()
+	if !st.Running || st.RunningSinceText != "since 01:40" || st.RunningSince == "" {
+		t.Fatalf("running with since: %+v", st)
+	}
+	// The dashboard concatenates running_text and running_since_text.
+	if st.RunningText != "syncing now" {
+		t.Fatalf("running text: %q", st.RunningText)
+	}
+
+	r.TryLock = free
+	st = r.Status()
+	if st.Running || st.RunningSinceText != "" {
+		t.Fatalf("idle must not show a since text: %+v", st)
+	}
+
+	// Missing and malformed files are empty while running.
+	if err := os.Remove(filepath.Join(base, "state", "running-since")); err != nil {
+		t.Fatal(err)
+	}
+	r.TryLock = held
+	if st := r.Status(); st.RunningSinceText != "" {
+		t.Fatalf("missing file: %+v", st)
+	}
+	write(t, base, "state/running-since", "garbage\n")
+	if st := r.Status(); st.RunningSinceText != "" {
+		t.Fatalf("malformed file: %+v", st)
+	}
+	// Epoch only: the time still comes from the timestamp.
+	write(t, base, "state/running-since", "1797210000\n")
+	if st := r.Status(); !strings.HasPrefix(st.RunningSinceText, "since ") {
+		t.Fatalf("epoch only: %+v", st)
+	}
+}
+
 func TestNextRun(t *testing.T) {
 	base := time.Date(2026, 12, 13, 22, 7, 30, 0, time.Local)
 	next := NextRun(base, 15*time.Minute)
