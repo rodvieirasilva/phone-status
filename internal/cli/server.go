@@ -17,6 +17,7 @@ import (
 	"github.com/rodvieirasilva/phone-status/internal/mail"
 	"github.com/rodvieirasilva/phone-status/internal/services"
 	"github.com/rodvieirasilva/phone-status/internal/stats"
+	"github.com/rodvieirasilva/phone-status/internal/uback"
 	"github.com/rodvieirasilva/phone-status/internal/updates"
 )
 
@@ -45,6 +46,8 @@ type server struct {
 	mailHead       string
 	mailHeadAt     time.Time
 	mailHeadErr    string
+	ubackAt        time.Time
+	ubackStatus    *uback.Status
 }
 
 func newServer(cfg config.Config, a *App) *server {
@@ -166,7 +169,36 @@ func (s *server) snapshot(withUpdates bool) stats.Snapshot {
 	if view := s.mailView(); view != nil {
 		snap.Mail = view
 	}
+	if view := s.ubackView(); view != nil {
+		snap.Uback = view
+	}
 	return snap
+}
+
+// ubackView returns the UBack status, re-read at most every
+// uback.refresh_interval (dumpsys is the expensive part). The first call reads
+// it synchronously so the dashboard is never empty.
+func (s *server) ubackView() *uback.Status {
+	if !s.cfg.Uback.Enabled {
+		return nil
+	}
+	s.mu.Lock()
+	st, at := s.ubackStatus, s.ubackAt
+	s.mu.Unlock()
+	if st != nil && time.Since(at) < s.cfg.Uback.RefreshInterval.Value() {
+		return st
+	}
+	fresh := s.app.ubackStatus(s.cfg)
+	if !fresh.Installed {
+		s.mu.Lock()
+		s.ubackStatus, s.ubackAt = &fresh, time.Now()
+		s.mu.Unlock()
+		return nil
+	}
+	s.mu.Lock()
+	s.ubackStatus, s.ubackAt = &fresh, time.Now()
+	s.mu.Unlock()
+	return &fresh
 }
 
 // updates returns the cached release check and refreshes it in the

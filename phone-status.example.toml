@@ -163,6 +163,14 @@
     [alerts.channels.http.headers]
       Authorization = "Bearer change-me"
 
+# UBack backup app (Android): live progress + last runs.
+[uback]
+  enabled = true
+  package = "uback.rodvieirasilva.github.io"
+  state_dir = "/data/data/uback.rodvieirasilva.github.io"
+  notification_command = ["dumpsys", "notification", "--noredact"]
+  refresh_interval = "15s"
+
 [output]
   format = "text"
   color = "auto"

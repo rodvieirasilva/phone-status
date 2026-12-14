@@ -252,6 +252,13 @@ func (s *server) statusText() string {
 		fmt.Fprintf(&b, " · checked %s", upd.CheckedAt)
 	}
 	b.WriteString("\n")
+	if ub := s.ubackView(); ub != nil {
+		fmt.Fprintf(&b, "📦 UBack: %s", ub.RunningText)
+		if ub.Running {
+			fmt.Fprintf(&b, " · %s", ub.ProgressText)
+		}
+		b.WriteString("\n")
+	}
 	fmt.Fprintf(&b, "⏱️ up %s", snap.Uptime.Human)
 	return b.String()
 }

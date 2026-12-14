@@ -182,6 +182,16 @@ type Mail struct {
 	UpdateCheckInterval Duration `toml:"update_check_interval"`
 }
 
+// Uback configures the UBack backup app status (live progress from its
+// notification, history from its preferences).
+type Uback struct {
+	Enabled             bool     `toml:"enabled"`
+	Package             string   `toml:"package"`
+	StateDir            string   `toml:"state_dir"`
+	NotificationCommand []string `toml:"notification_command"`
+	RefreshInterval     Duration `toml:"refresh_interval"`
+}
+
 // Output configures rendering.
 type Output struct {
 	Format string `toml:"format"`

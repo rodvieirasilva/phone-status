@@ -8,6 +8,7 @@ Commands:
   services    Check configured TCP services
   updates     Check configured apps for new releases
   mail        Mail backup status (accounts, last sync, mbsync update)
+  uback       UBack backup app status (live progress, last runs)
   update      Update phone-status itself
   serve       Serve stats over HTTP (Glance-compatible /stats)
   config      Show or create the config file

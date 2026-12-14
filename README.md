@@ -127,6 +127,10 @@ without changing the config shape.
 `phone-status config --init` writes every option with its default, and
 `phone-status config` prints the resolved configuration.
 
+[uback]                 # UBack backup app: live progress + history
+enabled = true
+refresh_interval = "15s"
+
 Environment variables: `PHONE_STATUS_CONFIG`, `PHONE_STATUS_NAME`, `PHONE_STATUS_ADDR`,
 `PHONE_STATUS_FORMAT`, `PHONE_STATUS_COLOR`, `PHONE_STATUS_UPDATE_REPO`,
 `PHONE_STATUS_NO_UPDATE_CHECK`, `PHONE_STATUS_WAXUM_URL`,

@@ -53,6 +53,7 @@ type Config struct {
 	Waxum    Waxum     `toml:"waxum"`
 	Alerts   Alerts    `toml:"alerts"`
 	Mail     Mail      `toml:"mail"`
+	Uback    Uback     `toml:"uback"`
 	Output   Output    `toml:"output"`
 }
 

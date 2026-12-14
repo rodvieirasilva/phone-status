@@ -80,6 +80,13 @@ func Defaults() Config {
 			// unauthenticated GitHub rate limit (60/h) comfortable.
 			UpdateCheckInterval: Duration(24 * time.Hour),
 		},
+		Uback: Uback{
+			Enabled:             true,
+			Package:             "uback.rodvieirasilva.github.io",
+			StateDir:            "/data/data/uback.rodvieirasilva.github.io",
+			NotificationCommand: []string{"dumpsys", "notification", "--noredact"},
+			RefreshInterval:     Duration(15 * time.Second),
+		},
 		Output: Output{Format: "text", Color: "auto"},
 	}
 }

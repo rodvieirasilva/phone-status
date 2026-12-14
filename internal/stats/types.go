@@ -86,5 +86,6 @@ type Snapshot struct {
 	Updates  any       `json:"updates,omitempty"`
 	Updater  any       `json:"updater,omitempty"`
 	Mail     any       `json:"mail,omitempty"`
+	Uback    any       `json:"uback,omitempty"`
 	Health   Health    `json:"health"`
 }
