@@ -65,11 +65,7 @@ func (c Client) Latest(ctx context.Context, repo string) (Release, error) {
 	if c.Token != "" {
 		req.Header.Set("Authorization", "Bearer "+c.Token)
 	}
-	client := c.HTTP
-	if client == nil {
-		client = http.DefaultClient
-	}
-	resp, err := client.Do(req)
+	resp, err := c.do(req)
 	if err != nil {
 		return Release{}, err
 	}
@@ -82,6 +78,27 @@ func (c Client) Latest(ctx context.Context, repo string) (Release, error) {
 		return Release{}, err
 	}
 	return r, nil
+}
+
+// do sends req and, when a token is configured but rejected (401 expired or
+// 403 out of quota), retries once unauthenticated instead of failing: a stale
+// token must never stop the checks. GET requests are safe to repeat.
+func (c Client) do(req *http.Request) (*http.Response, error) {
+	client := c.HTTP
+	if client == nil {
+		client = http.DefaultClient
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	if c.Token == "" || (resp.StatusCode != http.StatusUnauthorized && resp.StatusCode != http.StatusForbidden) {
+		return resp, nil
+	}
+	resp.Body.Close()
+	anon := req.Clone(req.Context())
+	anon.Header.Del("Authorization")
+	return client.Do(anon)
 }
 
 // HeadCommit returns the current commit sha of a branch (used to tell whether
@@ -105,11 +122,7 @@ func (c Client) HeadCommit(ctx context.Context, repo, branch string) (string, er
 	if c.Token != "" {
 		req.Header.Set("Authorization", "Bearer "+c.Token)
 	}
-	client := c.HTTP
-	if client == nil {
-		client = http.DefaultClient
-	}
-	resp, err := client.Do(req)
+	resp, err := c.do(req)
 	if err != nil {
 		return "", err
 	}

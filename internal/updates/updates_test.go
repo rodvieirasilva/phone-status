@@ -90,6 +90,38 @@ func TestClientLatest(t *testing.T) {
 	}
 }
 
+func TestClientFallsBackWithoutToken(t *testing.T) {
+	var auths []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		auth := r.Header.Get("Authorization")
+		auths = append(auths, auth)
+		if auth != "" {
+			http.Error(w, `{"message":"Bad credentials"}`, http.StatusUnauthorized)
+			return
+		}
+		_, _ = w.Write([]byte(`{"tag_name":"v1.0.0"}`))
+	}))
+	defer srv.Close()
+
+	c := Client{HTTP: srv.Client(), BaseURL: srv.URL, Token: "expired"}
+	rel, err := c.Latest(context.Background(), "o/r")
+	if err != nil || rel.Tag != "v1.0.0" {
+		t.Fatalf("an expired token must fall back to anonymous: %+v %v", rel, err)
+	}
+	if len(auths) != 2 || auths[0] != "Bearer expired" || auths[1] != "" {
+		t.Fatalf("auth attempts: %v", auths)
+	}
+
+	// Without a token there is no retry.
+	auths = nil
+	if _, err := (Client{HTTP: srv.Client(), BaseURL: srv.URL}).Latest(context.Background(), "o/r"); err != nil {
+		t.Fatal(err)
+	}
+	if len(auths) != 1 {
+		t.Fatalf("anonymous attempts: %v", auths)
+	}
+}
+
 func TestClientLatestError(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "boom", http.StatusInternalServerError)
