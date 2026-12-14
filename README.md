@@ -163,6 +163,10 @@ protected by waxum's HMAC signature when `waxum.webhook_secret` is set
 anything that can reach the listen address - keep it on localhost/LAN.
 `serve` can register the webhook itself with `waxum.register_webhook = true`.
 
+The reply is a snapshot: health, battery, CPU/load, RAM, disk, services up and
+down, the pending updates by name, the mail backup (last sync, next run,
+mbsync update), UBack (running progress or last success) and uptime.
+
 `serve` also runs the battery monitor when `alerts.enabled = true`: it samples
 the battery every `alerts.interval` and, when it drops to `alerts.battery_low`,
 delivers the message to every `[[alerts.channels]]` - at most once per

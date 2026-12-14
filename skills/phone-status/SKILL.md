@@ -46,9 +46,10 @@ when `[waxum]` is configured (`url`, `session`, `group`; token from
   completion (`never`, `failure`, `always`), and `/stats` exposes the run as
   `updater.running` / `updater.state` for the dashboard.
 - `/webhook/waxum` (waxum webhook) answers `waxum.command` (default
-  `/status`) in the group with a snapshot reply - `[waxum]` is the watcher
-  for that command. `waxum.command_match` is `exact` (default), `contains`
-  or `regex` (command as the pattern).
+  `/status`) in the group with a snapshot reply (health, battery, CPU, RAM,
+  disk, services, pending updates by name, mail, UBack, uptime) - `[waxum]`
+  is the watcher for that command. `waxum.command_match` is `exact`
+  (default), `contains` or `regex` (command as the pattern).
 
 ## Example
 

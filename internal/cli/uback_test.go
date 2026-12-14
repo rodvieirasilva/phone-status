@@ -158,21 +158,14 @@ func TestUbackUpdateCheckInStats(t *testing.T) {
 		t.Fatalf("release check must be cached, calls=%d", calls)
 	}
 
-	// A failing check is reported and cached too.
-	s.cfg.Uback.UpdateRepo = "o/missing"
-	s.mu.Lock()
-	s.ubackTagAt = time.Time{}
-	s.ubackAt = time.Time{}
-	s.mu.Unlock()
-	deadline := time.Now().Add(5 * time.Second)
-	for {
-		view = waitUback(t, s)
-		if strings.Contains(view["update_text"].(string), "update check failed") {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("failed check not reported: %v", view)
-		}
+	// A failing check is reported too (fresh server: the config is immutable
+	// while background refreshes run).
+	bad := ubackServer(t, ubackFixture(t))
+	bad.cfg.Uback.UpdateRepo = "o/missing"
+	bad.cfg.Uback.UpdateCheckInterval = config.Duration(time.Hour)
+	view = waitUback(t, bad)
+	if !strings.Contains(view["update_text"].(string), "update check failed") {
+		t.Fatalf("failed check not reported: %v", view)
 	}
 }
 

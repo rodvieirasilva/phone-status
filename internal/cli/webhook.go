@@ -252,10 +252,39 @@ func (s *server) statusText() string {
 		fmt.Fprintf(&b, " · checked %s", upd.CheckedAt)
 	}
 	b.WriteString("\n")
+	for _, app := range upd.Apps {
+		if app.State == "new" {
+			fmt.Fprintf(&b, "   %s %s → %s\n", app.Name, orDash(app.Current), app.Latest)
+		}
+	}
+	if m := s.mailView(); m != nil {
+		line := "📬 mail: no sync recorded"
+		switch {
+		case m.Running:
+			line = "📬 mail: syncing now"
+			if m.RunningSinceText != "" {
+				line += " " + m.RunningSinceText
+			}
+		case m.LastRun != "":
+			line = "📬 mail: last sync " + m.LastRun
+			if m.LastRunAt != "" {
+				line += " at " + m.LastRunAt
+			}
+		}
+		if m.NextRunIn != "" {
+			line += " · next run in " + m.NextRunIn
+		}
+		if m.Update.State == "available" {
+			line += " · mbsync " + m.Update.Text
+		}
+		b.WriteString(line + "\n")
+	}
 	if ub := s.ubackView(); ub != nil {
 		fmt.Fprintf(&b, "📦 UBack: %s", ub.RunningText)
 		if ub.Running {
 			fmt.Fprintf(&b, " · %s", ub.ProgressText)
+		} else {
+			fmt.Fprintf(&b, " · last success %s", ub.LastSuccessText)
 		}
 		if ub.Update.State == "available" {
 			fmt.Fprintf(&b, " · %s", ub.Update.Text)

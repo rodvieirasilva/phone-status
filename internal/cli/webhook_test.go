@@ -9,6 +9,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -199,6 +201,57 @@ func TestStatusPoller(t *testing.T) {
 	case call := <-calls:
 		t.Fatalf("duplicate must be ignored: %+v", call)
 	case <-time.After(100 * time.Millisecond):
+	}
+}
+
+func TestStatusTextReportsEverything(t *testing.T) {
+	versionFile := filepath.Join(t.TempDir(), "VERSION")
+	if err := os.WriteFile(versionFile, []byte("v1.0.0\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gh := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/repos/o/app/releases/latest":
+			_, _ = w.Write([]byte(`{"tag_name":"v9.9.9","html_url":"https://example/rel"}`))
+		case "/repos/rodvieirasilva/isync/commits/android":
+			_, _ = w.Write([]byte(`{"sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}`))
+		case "/repos/rodvieirasilva/uback/releases/latest":
+			_, _ = w.Write([]byte(`{"tag_name":"v9.9.9","html_url":"https://example/uback"}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer gh.Close()
+
+	cfg := config.Defaults()
+	cfg.Services = nil
+	cfg.Update.Enabled = true
+	cfg.Update.Repo = "o/self"
+	cfg.Checks = []config.Check{{Name: "app", Repo: "o/app", VersionFile: versionFile}}
+	cfg.Mail.Path = mailFixture(t)
+	cfg.Uback.StateDir = ubackFixture(t)
+	cfg.Uback.NotificationCommand = nil
+	cfg.Uback.VersionCommand = nil
+	cfg.Uback.ServiceCommand = nil
+	cfg.Waxum.Group = groupJID
+	app, _, _ := newTestApp(t, gh.URL)
+	s := newServer(cfg, app)
+	s.refreshUpdates()
+	s.refreshMail()
+	s.refreshUbackStatus()
+
+	text := s.statusText()
+	for _, want := range []string{
+		"📬 mail: last sync ok at 2026-12-13 21:30:13",
+		"next run in",
+		"mbsync update available:",
+		"📦 UBack:",
+		"last success",
+		"app 1.0.0 → v9.9.9",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("status misses %q:\n%s", want, text)
+		}
 	}
 }
 
