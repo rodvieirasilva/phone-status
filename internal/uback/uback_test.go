@@ -163,7 +163,7 @@ func TestVersionAndUpdate(t *testing.T) {
 		t.Fatalf("missing version: %q", got)
 	}
 
-	r := New(t.TempDir(), "p")
+	r := New(t.TempDir(), "p") // no prefs, no notification: the package is enough
 	r.Run = func(args []string) ([]byte, error) {
 		if args[0] == "dumpsys" && args[1] == "package" && args[len(args)-1] == "p" {
 			return []byte(out), nil
@@ -171,8 +171,11 @@ func TestVersionAndUpdate(t *testing.T) {
 		return nil, os.ErrNotExist
 	}
 	st := r.Status()
-	if st.Version != "1.4.0" {
-		t.Fatalf("status version: %+v", st)
+	if st.Version != "1.4.0" || !st.Installed {
+		t.Fatalf("status: %+v", st)
+	}
+	if st.RunningText != "not running" {
+		t.Fatalf("installed without state must not say 'not installed': %q", st.RunningText)
 	}
 
 	cases := []struct {

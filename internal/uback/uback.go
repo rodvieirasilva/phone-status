@@ -114,6 +114,15 @@ func (r Reader) now() time.Time {
 // installed version.
 func (r Reader) Status() Status {
 	st := Status{Percent: -1, Update: Update{State: "disabled", Text: "update check off"}}
+	// The installed package version proves the app is there even when it has
+	// no state files yet (fresh install or cleared data).
+	if len(r.VersionCommand) > 0 && r.Run != nil && r.Package != "" {
+		args := append(append([]string{}, r.VersionCommand...), r.Package)
+		if out, err := r.Run(args); err == nil {
+			st.Version = parseVersion(string(out))
+			st.Installed = st.Version != ""
+		}
+	}
 	prefs := r.prefs()
 	if prefs != nil {
 		st.Installed = true
@@ -127,12 +136,6 @@ func (r Reader) Status() Status {
 				st.Percent = n.percent
 				st.Running = n.running
 			}
-		}
-	}
-	if len(r.VersionCommand) > 0 && r.Run != nil && r.Package != "" {
-		args := append(append([]string{}, r.VersionCommand...), r.Package)
-		if out, err := r.Run(args); err == nil {
-			st.Version = parseVersion(string(out))
 		}
 	}
 	r.render(&st)
