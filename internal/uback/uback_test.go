@@ -193,9 +193,18 @@ func TestVersionAndUpdate(t *testing.T) {
 			t.Errorf("CompareVersion(%q, %q) = %+v", c.current, c.latest, u)
 		}
 	}
-	st.SetUpdate(CompareVersion("1.3.0", "v1.4.0"))
+	st.Version = "1.3.0"
+	st.SetUpdate(CompareVersion(st.Version, "v1.4.0"))
 	if !strings.HasPrefix(st.UpdateText, "update available") || st.Update.State != "available" {
 		t.Fatalf("set update: %+v text=%q", st.Update, st.UpdateText)
+	}
+	if !st.UpdateAvailable || st.VersionLine != "1.3.0 → v1.4.0" {
+		t.Fatalf("line: %q available=%v", st.VersionLine, st.UpdateAvailable)
+	}
+	st.Version = "1.4.0"
+	st.SetUpdate(CompareVersion(st.Version, "v1.4.0"))
+	if st.UpdateAvailable || st.VersionLine != "1.4.0" {
+		t.Fatalf("up to date line: %q available=%v", st.VersionLine, st.UpdateAvailable)
 	}
 }
 

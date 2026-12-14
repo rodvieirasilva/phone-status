@@ -34,23 +34,27 @@ type Update struct {
 
 // Status is the whole mail backup state.
 type Status struct {
-	Path           string    `json:"path"`
-	Found          bool      `json:"found"`
-	Accounts       []Account `json:"accounts"`
-	Running        bool      `json:"running"`
-	LastRun        string    `json:"last_run,omitempty"` // ok | failed
-	LastRunAt      string    `json:"last_run_at,omitempty"`
-	LastRunMessage string    `json:"last_run_message,omitempty"`
-	LastSuccess    string    `json:"last_success,omitempty"`
-	LastSuccessAge string    `json:"last_success_age,omitempty"`
-	Stale          bool      `json:"stale"`
-	NextRun        string    `json:"next_run,omitempty"`
-	NextRunIn      string    `json:"next_run_in,omitempty"`
-	Messages       int       `json:"messages"`
-	MbsyncVersion  string    `json:"mbsync_version,omitempty"`
-	MbsyncText     string    `json:"mbsync_text,omitempty"`
-	MbsyncBuiltAt  string    `json:"mbsync_built_at,omitempty"`
-	Update         Update    `json:"update"`
+	Path            string    `json:"path"`
+	Found           bool      `json:"found"`
+	Accounts        []Account `json:"accounts"`
+	Running         bool      `json:"running"`
+	LastRun         string    `json:"last_run,omitempty"` // ok | failed
+	LastRunAt       string    `json:"last_run_at,omitempty"`
+	LastRunMessage  string    `json:"last_run_message,omitempty"`
+	LastSuccess     string    `json:"last_success,omitempty"`
+	LastSuccessAge  string    `json:"last_success_age,omitempty"`
+	Stale           bool      `json:"stale"`
+	NextRun         string    `json:"next_run,omitempty"`
+	NextRunIn       string    `json:"next_run_in,omitempty"`
+	Messages        int       `json:"messages"`
+	MbsyncVersion   string    `json:"mbsync_version,omitempty"`
+	MbsyncText      string    `json:"mbsync_text,omitempty"`
+	MbsyncBuiltAt   string    `json:"mbsync_built_at,omitempty"`
+	Update          Update    `json:"update"`
+	UpdateAvailable bool      `json:"update_available"`
+	// MbsyncLine is what the dashboard shows: the version, plus the target
+	// when an update is available.
+	MbsyncLine string `json:"mbsync_line"`
 
 	// RunningSince is the raw state/running-since content while a sync holds
 	// the lock; RunningSinceText is its display form ("since 21:44").
@@ -308,6 +312,7 @@ func (r Reader) mbsync(st *Status) {
 		}
 	}
 	st.MbsyncText = VersionText(st.MbsyncVersion)
+	st.refreshLine()
 }
 
 // VersionText renders git describe's "1.5.1-14-g8a1ccdb" as
@@ -350,11 +355,22 @@ func shortDuration(d time.Duration) string {
 	}
 }
 
-// SetUpdate stores the update check result, keeping the rendered line in
+// SetUpdate stores the update check result, keeping the rendered lines in
 // sync.
 func (st *Status) SetUpdate(u Update) {
 	st.Update = u
 	st.UpdateText = u.Text
+	st.refreshLine()
+}
+
+// refreshLine renders the dashboard line: "v1.5.1-14 (8a1ccdb)" or
+// "v1.5.1-14 (8a1ccdb) → 9b2d1c".
+func (st *Status) refreshLine() {
+	st.UpdateAvailable = st.Update.State == "available"
+	st.MbsyncLine = st.MbsyncText
+	if st.UpdateAvailable && st.Update.Latest != "" {
+		st.MbsyncLine += " → " + st.Update.Latest
+	}
 }
 
 // CompareBuild returns the Update for a build-id repo value (git describe,

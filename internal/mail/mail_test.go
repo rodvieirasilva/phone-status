@@ -132,11 +132,18 @@ func TestRunningWithFakeLock(t *testing.T) {
 }
 
 func TestSetUpdate(t *testing.T) {
-	st := Status{UpdateText: "update check off"}
-	u := CompareBuild("v1.5.1-13-ge8a7163", "8a1ccdb", time.Now())
+	st := Status{UpdateText: "update check off", MbsyncText: "v1.5.1-13 (e8a7163)"}
+	u := CompareBuild("v1.5.1-13-ge8a7163", "8a1ccdb0000000000000000000000000000000000", time.Now())
 	st.SetUpdate(u)
 	if st.Update.State != "available" || st.UpdateText != u.Text {
 		t.Fatalf("SetUpdate: %+v text=%q", st.Update, st.UpdateText)
+	}
+	if !st.UpdateAvailable || st.MbsyncLine != "v1.5.1-13 (e8a7163) → 8a1ccdb" {
+		t.Fatalf("line: %q available=%v", st.MbsyncLine, st.UpdateAvailable)
+	}
+	st.SetUpdate(CompareBuild("v1.5.1-13-ge8a7163", "e8a7163000000000000000000000000000000000", time.Now()))
+	if st.UpdateAvailable || st.MbsyncLine != "v1.5.1-13 (e8a7163)" {
+		t.Fatalf("up to date line: %q available=%v", st.MbsyncLine, st.UpdateAvailable)
 	}
 }
 

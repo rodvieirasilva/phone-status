@@ -27,14 +27,18 @@ type Update struct {
 
 // Status is what UBack is doing and how the last run went.
 type Status struct {
-	Installed bool   `json:"installed"`
-	Running   bool   `json:"running"`
-	Version   string `json:"version,omitempty"`
-	Update    Update `json:"update"`
-	Title     string `json:"title,omitempty"`
-	Summary   string `json:"summary,omitempty"`
-	Detail    string `json:"detail,omitempty"`
-	Percent   int    `json:"percent"` // -1 when not running / unknown
+	Installed       bool   `json:"installed"`
+	Running         bool   `json:"running"`
+	Version         string `json:"version,omitempty"`
+	Update          Update `json:"update"`
+	UpdateAvailable bool   `json:"update_available"`
+	// VersionLine is what the dashboard shows: the version, plus the release
+	// when an update is available.
+	VersionLine string `json:"version_line"`
+	Title       string `json:"title,omitempty"`
+	Summary     string `json:"summary,omitempty"`
+	Detail      string `json:"detail,omitempty"`
+	Percent     int    `json:"percent"` // -1 when not running / unknown
 
 	LastRunAt      string `json:"last_run_at,omitempty"`
 	LastRunStatus  string `json:"last_run_status,omitempty"`
@@ -55,6 +59,16 @@ type Status struct {
 func (st *Status) SetUpdate(u Update) {
 	st.Update = u
 	st.UpdateText = u.Text
+	st.refreshLine()
+}
+
+// refreshLine renders the dashboard line: "1.4.0" or "1.4.0 → v1.5.0".
+func (st *Status) refreshLine() {
+	st.UpdateAvailable = st.Update.State == "available"
+	st.VersionLine = st.Version
+	if st.UpdateAvailable && st.Update.Latest != "" {
+		st.VersionLine += " → " + st.Update.Latest
+	}
 }
 
 // CompareVersion returns the Update for the installed version against the
@@ -331,6 +345,7 @@ func extraInt(v string) (int, bool) {
 // render fills the display lines.
 func (r Reader) render(st *Status) {
 	st.UpdateText = st.Update.Text
+	st.refreshLine()
 	if !st.Installed {
 		st.RunningText = "UBack not installed"
 		st.LastRunText = "no UBack state found"
