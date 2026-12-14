@@ -34,9 +34,9 @@ func (a *App) channelNotifier(cfg config.Config) alerts.Notifier {
 			t := ch.Waxum.WithFallback(cfg.Waxum)
 			client := waxum.New(t.URL, t.Session, channelTimeout(t.Timeout))
 			client.Token = t.Token
-			chat := t.Chat
+			chat, prefix := t.Chat, t.Prefix
 			senders = append(senders, func(ctx context.Context, text string) error {
-				_, err := client.SendText(ctx, chat, text, "")
+				_, err := client.SendText(ctx, chat, WithPrefix(prefix, text), "")
 				return err
 			})
 		case config.ChannelHTTP:

@@ -100,6 +100,7 @@ session = "home"
 group = "1203630...@g.us"
 command = "/status"
 command_match = "exact"     # exact | contains | regex
+prefix = "@phone-status"    # sender tag on every message we send
 
 [alerts]                # battery monitor
 enabled = true
@@ -173,9 +174,13 @@ delivers the message to every `[[alerts.channels]]` - at most once per
 `alerts.cooldown`, never inside `alerts.quiet_start`-`alerts.quiet_end`.
 `alerts.notify_update` (`never`/`failure`/`always`) reports the end of a
 `/update` run through the same channels.
+Several services can share one waxum session, so every message phone-status
+sends starts with `[waxum] prefix` (`@phone-status` by default; a waxum
+channel can override it with its own `prefix`).
+
 A channel is `type = "waxum"` (details in `[alerts.channels.waxum]`:
-`url`, `session`, `chat`, optional `token`/`timeout` - all inherited from
-`[waxum]` when omitted) or `type = "http"` with `[alerts.channels.http]`
+`url`, `session`, `chat`, optional `token`/`prefix`/`timeout` - all inherited
+from `[waxum]` when omitted) or `type = "http"` with `[alerts.channels.http]`
 details (`url`, `method`, `body` template with `{message}`, `content_type`,
 `headers`, `timeout`).
 

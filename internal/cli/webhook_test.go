@@ -102,6 +102,9 @@ func TestWaxumWebhookStatusCommand(t *testing.T) {
 		if call.Body["to"] != groupJID || call.Body["reply_to"] != "msg-1" {
 			t.Fatalf("body: %v", call.Body)
 		}
+		if !strings.HasPrefix(call.Body["text"], "@phone-status ") {
+			t.Fatalf("the reply must carry the sender prefix: %q", call.Body["text"])
+		}
 		for _, want := range []string{"battery", "services", "update check", "up "} {
 			if !strings.Contains(strings.ToLower(call.Body["text"]), want) {
 				t.Fatalf("reply misses %q: %q", want, call.Body["text"])

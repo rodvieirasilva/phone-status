@@ -243,6 +243,12 @@ func TestValidateAlertsChannels(t *testing.T) {
 	if got.URL != cfg.Waxum.URL || got.Session != "home" || got.Chat != "1@g.us" {
 		t.Fatalf("fallback: %+v", got)
 	}
+	if got.Prefix != Defaults().Waxum.Prefix {
+		t.Fatalf("the sender prefix must be inherited: %+v", got)
+	}
+	if own := (WaxumTarget{Prefix: "@custom"}).WithFallback(cfg.Waxum); own.Prefix != "@custom" {
+		t.Fatalf("an explicit prefix must win: %+v", own)
+	}
 	cfg.Alerts.Channels = []Channel{
 		{Type: ChannelHTTP, HTTP: HTTPTarget{URL: "http://hook", Method: "POST"}},
 		{Type: "carrier-pigeon"},

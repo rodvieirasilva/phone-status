@@ -88,6 +88,7 @@ type Waxum struct {
 	Group           string   `toml:"group"`
 	Command         string   `toml:"command"`
 	CommandMatch    string   `toml:"command_match"`
+	Prefix          string   `toml:"prefix"`
 	PollInterval    Duration `toml:"poll_interval"`
 	Timeout         Duration `toml:"timeout"`
 	WebhookSecret   string   `toml:"webhook_secret"`
@@ -130,6 +131,7 @@ type WaxumTarget struct {
 	Token   string   `toml:"token"`
 	Session string   `toml:"session"`
 	Chat    string   `toml:"chat"`
+	Prefix  string   `toml:"prefix"` // sender tag, inherited from [waxum]
 	Timeout Duration `toml:"timeout"`
 }
 
@@ -148,6 +150,9 @@ func (t WaxumTarget) WithFallback(w Waxum) WaxumTarget {
 	}
 	if t.Chat == "" {
 		t.Chat = w.Group
+	}
+	if t.Prefix == "" {
+		t.Prefix = w.Prefix
 	}
 	if t.Timeout <= 0 {
 		t.Timeout = w.Timeout

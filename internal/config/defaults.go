@@ -58,7 +58,9 @@ func Defaults() Config {
 			URL:          "http://127.0.0.1:3451",
 			Command:      "/status",
 			CommandMatch: MatchExact,
-			Timeout:      Duration(8 * time.Second),
+			// Several services share the waxum session: sign the messages.
+			Prefix:  "@phone-status",
+			Timeout: Duration(8 * time.Second),
 		},
 		Alerts: Alerts{
 			Enabled:    false,

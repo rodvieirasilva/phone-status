@@ -127,12 +127,22 @@ func (s *server) sendWaxumReply(chat, text, replyTo string) {
 	client.Token = cfg.Waxum.Token
 	ctx, cancel := context.WithTimeout(context.Background(), cfg.Waxum.Timeout.Value())
 	defer cancel()
-	id, err := client.SendText(ctx, chat, text, replyTo)
+	id, err := client.SendText(ctx, chat, WithPrefix(cfg.Waxum.Prefix, text), replyTo)
 	if err != nil {
 		fmt.Fprintf(s.app.Stderr, "phone-status: waxum reply failed: %v\n", err)
 		return
 	}
 	s.markHandled(id) // the reply must never trigger the command again
+}
+
+// WithPrefix signs an outgoing message with its sender tag ("@phone-status
+// ..."), so a shared waxum session stays attributable.
+func WithPrefix(prefix, text string) string {
+	prefix = strings.TrimSpace(prefix)
+	if prefix == "" {
+		return text
+	}
+	return prefix + " " + text
 }
 
 // handledTTL is how long a message id is remembered.

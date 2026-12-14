@@ -61,7 +61,7 @@ func TestRunBatteryAlertsSendsWhenLow(t *testing.T) {
 	}()
 	select {
 	case call := <-calls:
-		if call.Body["text"] != "low 5" || call.Body["to"] != groupJID {
+		if call.Body["text"] != "@phone-status low 5" || call.Body["to"] != groupJID {
 			t.Fatalf("body: %v", call.Body)
 		}
 	case <-time.After(5 * time.Second):
@@ -112,7 +112,7 @@ func TestChannelNotifierFanOut(t *testing.T) {
 
 	select {
 	case call := <-calls:
-		if call.Body["text"] != "battery 5%" || call.Body["to"] != groupJID {
+		if call.Body["text"] != "@phone-status battery 5%" || call.Body["to"] != groupJID {
 			t.Fatalf("waxum body: %v", call.Body)
 		}
 	case <-time.After(5 * time.Second):

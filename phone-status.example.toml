@@ -127,6 +127,7 @@
   group = "1203630...@g.us" # group JID to watch
   command = "/status"     # message (or regex) that triggers a status reply
   command_match = "exact" # exact (default) | contains | regex - regex uses command as the pattern
+  prefix = "@phone-status" # sender tag on every message we send (shared session)
   timeout = "8s"
   webhook_secret = ""     # verifies waxum's HMAC on /webhook/waxum
   webhook_url = ""        # defaults to http://127.0.0.1:<server port>/webhook/waxum
