@@ -47,6 +47,9 @@ type Status struct {
 	LastSuccess    string `json:"last_success,omitempty"`
 	LastSuccessAge string `json:"last_success_age,omitempty"`
 	TotalRuns      int64  `json:"total_runs,omitempty"`
+	// Epoch seconds for the dashboard's client-side relative time.
+	LastRunTS     int64 `json:"last_run_ts,omitempty"`
+	LastSuccessTS int64 `json:"last_success_ts,omitempty"`
 
 	// Pre-rendered lines for templates and messages, in display order:
 	// running, progress, detail, last run, last success.
@@ -251,11 +254,13 @@ func (r Reader) history(st *Status, prefs map[string]string) {
 	}
 	if ms, err := strconv.ParseInt(prefs["lastRunAtMs"], 10, 64); err == nil && ms > 0 {
 		st.LastRunAt = msToRFC3339(ms)
+		st.LastRunTS = ms / 1000
 	}
 	if ms, err := strconv.ParseInt(prefs["lastSuccessfulRunAtMs"], 10, 64); err == nil && ms > 0 {
 		at := time.UnixMilli(ms)
 		st.LastSuccess = msToRFC3339(ms)
 		st.LastSuccessAge = shortDuration(r.now().Sub(at))
+		st.LastSuccessTS = ms / 1000
 	}
 	var runs []execution
 	if raw := prefs["recent_executions_json"]; raw != "" {
@@ -264,6 +269,7 @@ func (r Reader) history(st *Status, prefs map[string]string) {
 			last := runs[0]
 			st.LastRunStatus = last.Status
 			st.LastRunAt = msToRFC3339(last.FinishedAtMs)
+			st.LastRunTS = last.FinishedAtMs / 1000
 			st.Summary = fmt.Sprintf("transferred %d · skipped %d · failed %d",
 				last.Transferred, last.Skipped, last.Failed)
 		}

@@ -113,6 +113,9 @@ func TestStatus(t *testing.T) {
 	if !strings.HasSuffix(st.LastSuccessText, "(1h30m ago)") {
 		t.Fatalf("last success text: %q", st.LastSuccessText)
 	}
+	if st.LastSuccessTS != 1797210700 || st.LastRunTS != 1797210700 {
+		t.Fatalf("epochs: run=%d success=%d", st.LastRunTS, st.LastSuccessTS)
+	}
 }
 
 func TestLastSuccessNever(t *testing.T) {

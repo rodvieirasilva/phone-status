@@ -15,6 +15,7 @@ import (
 type updateView struct {
 	AvailableText string        `json:"available_text"`
 	CheckedAt     string        `json:"checked_at"`
+	CheckedTS     int64         `json:"checked_ts"`
 	Apps          []updates.App `json:"apps"`
 	Available     bool          `json:"available"`
 }
@@ -28,6 +29,7 @@ func makeUpdateView(apps []updates.App, at time.Time) updateView {
 	return updateView{
 		AvailableText: text,
 		CheckedAt:     at.Format("15:04"),
+		CheckedTS:     at.Unix(),
 		Apps:          apps,
 		Available:     available,
 	}

@@ -292,6 +292,12 @@ func TestNextRun(t *testing.T) {
 	if st.NextRunIn != "7m" || !strings.HasPrefix(st.NextRunText, "next run 22:15") {
 		t.Fatalf("next run: %q in %q", st.NextRunText, st.NextRunIn)
 	}
+	if st.NextRunTS != time.Date(2026, 12, 13, 22, 15, 0, 0, time.Local).Unix() {
+		t.Fatalf("next run epoch: %d", st.NextRunTS)
+	}
+	if st.LastSuccessTS == 0 {
+		t.Fatal("last success epoch must be set for the browser's relative time")
+	}
 	r.Interval = 0
 	if st := r.Status(); st.NextRunText != "next run off" {
 		t.Fatalf("no schedule: %q", st.NextRunText)

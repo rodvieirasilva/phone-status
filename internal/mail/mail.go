@@ -43,24 +43,28 @@ func CommitURL(repo, sha string) string {
 
 // Status is the whole mail backup state.
 type Status struct {
-	Path            string    `json:"path"`
-	Found           bool      `json:"found"`
-	Accounts        []Account `json:"accounts"`
-	Running         bool      `json:"running"`
-	LastRun         string    `json:"last_run,omitempty"` // ok | failed
-	LastRunAt       string    `json:"last_run_at,omitempty"`
-	LastRunMessage  string    `json:"last_run_message,omitempty"`
-	LastSuccess     string    `json:"last_success,omitempty"`
-	LastSuccessAge  string    `json:"last_success_age,omitempty"`
-	Stale           bool      `json:"stale"`
-	NextRun         string    `json:"next_run,omitempty"`
-	NextRunIn       string    `json:"next_run_in,omitempty"`
-	Messages        int       `json:"messages"`
-	MbsyncVersion   string    `json:"mbsync_version,omitempty"`
-	MbsyncText      string    `json:"mbsync_text,omitempty"`
-	MbsyncBuiltAt   string    `json:"mbsync_built_at,omitempty"`
-	Update          Update    `json:"update"`
-	UpdateAvailable bool      `json:"update_available"`
+	Path           string    `json:"path"`
+	Found          bool      `json:"found"`
+	Accounts       []Account `json:"accounts"`
+	Running        bool      `json:"running"`
+	LastRun        string    `json:"last_run,omitempty"` // ok | failed
+	LastRunAt      string    `json:"last_run_at,omitempty"`
+	LastRunMessage string    `json:"last_run_message,omitempty"`
+	LastSuccess    string    `json:"last_success,omitempty"`
+	LastSuccessAge string    `json:"last_success_age,omitempty"`
+	Stale          bool      `json:"stale"`
+	NextRun        string    `json:"next_run,omitempty"`
+	NextRunIn      string    `json:"next_run_in,omitempty"`
+	// Epoch seconds for the dashboard's client-side relative time (the
+	// browser's clock, so no timezone mismatch).
+	LastSuccessTS   int64  `json:"last_success_ts,omitempty"`
+	NextRunTS       int64  `json:"next_run_ts,omitempty"`
+	Messages        int    `json:"messages"`
+	MbsyncVersion   string `json:"mbsync_version,omitempty"`
+	MbsyncText      string `json:"mbsync_text,omitempty"`
+	MbsyncBuiltAt   string `json:"mbsync_built_at,omitempty"`
+	Update          Update `json:"update"`
+	UpdateAvailable bool   `json:"update_available"`
 	// MbsyncLine is what the dashboard shows: the version, plus the target
 	// when an update is available.
 	MbsyncLine string `json:"mbsync_line"`
@@ -159,6 +163,7 @@ func (r Reader) Status() Status {
 	if next := NextRun(r.now(), r.Interval); !next.IsZero() {
 		st.NextRun = next.Format(time.RFC3339)
 		st.NextRunIn = shortDuration(next.Sub(r.now()))
+		st.NextRunTS = next.Unix()
 	}
 	r.render(&st)
 	return st
@@ -295,6 +300,7 @@ func (r Reader) lastSuccess(st *Status) {
 	}
 	at := time.Unix(sec, 0)
 	st.LastSuccess = at.Format(time.RFC3339)
+	st.LastSuccessTS = sec
 	age := r.now().Sub(at)
 	st.LastSuccessAge = shortDuration(age)
 	st.Stale = r.StaleAfter > 0 && age > r.StaleAfter

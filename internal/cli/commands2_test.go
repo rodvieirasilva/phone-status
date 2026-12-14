@@ -88,6 +88,9 @@ func TestMakeUpdateView(t *testing.T) {
 	if !v.Available || v.AvailableText != "updates available" || v.CheckedAt != "10:30" {
 		t.Fatalf("view: %+v", v)
 	}
+	if v.CheckedTS != at.Unix() {
+		t.Fatalf("checked epoch: %d", v.CheckedTS)
+	}
 	v = makeUpdateView(nil, at)
 	if v.Available || v.AvailableText != "up to date" {
 		t.Fatalf("view: %+v", v)
