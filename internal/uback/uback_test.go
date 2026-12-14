@@ -208,6 +208,16 @@ func TestVersionAndUpdate(t *testing.T) {
 	}
 }
 
+func TestUpdateKeepsURL(t *testing.T) {
+	u := CompareVersion("1.3.0", "v1.4.0")
+	u.URL = "https://github.com/o/uback/releases/tag/v1.4.0"
+	st := Status{Version: "1.3.0"}
+	st.SetUpdate(u)
+	if st.Update.URL != u.URL || !st.UpdateAvailable {
+		t.Fatalf("url: %+v", st.Update)
+	}
+}
+
 func TestShortDuration(t *testing.T) {
 	cases := map[time.Duration]string{
 		30 * time.Second: "0m",

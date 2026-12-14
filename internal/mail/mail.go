@@ -29,7 +29,16 @@ type Update struct {
 	Current   string `json:"current,omitempty"`
 	Latest    string `json:"latest,omitempty"`
 	Text      string `json:"text"`
+	URL       string `json:"url,omitempty"`
 	CheckedAt string `json:"checked_at,omitempty"`
+}
+
+// CommitURL is the GitHub page of a commit (isync has no releases to link).
+func CommitURL(repo, sha string) string {
+	if repo == "" || sha == "" {
+		return ""
+	}
+	return "https://github.com/" + repo + "/commit/" + sha
 }
 
 // Status is the whole mail backup state.

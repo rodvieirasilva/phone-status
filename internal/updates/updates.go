@@ -160,10 +160,11 @@ func LatestOf(ctx context.Context, getter Getter, check config.Check) (Release, 
 
 // App is one check result.
 type App struct {
-	Name    string `json:"name"`
-	Current string `json:"current"`
-	Latest  string `json:"latest"`
-	State   string `json:"state"` // ok | new | unknown
+	Name       string `json:"name"`
+	Current    string `json:"current"`
+	Latest     string `json:"latest"`
+	State      string `json:"state"` // ok | new | unknown
+	ReleaseURL string `json:"release_url,omitempty"`
 }
 
 // Resolver reads the installed version of a check.
@@ -275,6 +276,7 @@ func Check(ctx context.Context, client Client, checks []config.Check, resolver R
 		app := App{Name: c.Name, Current: cur}
 		if err == nil {
 			app.Latest = rel.Tag
+			app.ReleaseURL = rel.URL
 		}
 		switch {
 		case cur == "" || app.Latest == "":

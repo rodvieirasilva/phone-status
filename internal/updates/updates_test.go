@@ -195,7 +195,7 @@ func TestCheck(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/repos/o/newer/releases/latest":
-			_, _ = w.Write([]byte(`{"tag_name":"v2.0.0"}`))
+			_, _ = w.Write([]byte(`{"tag_name":"v2.0.0","html_url":"https://github.com/o/newer/releases/tag/v2.0.0"}`))
 		case "/repos/o/same/releases/latest":
 			_, _ = w.Write([]byte(`{"tag_name":"v1.0.0"}`))
 		default:
@@ -219,6 +219,9 @@ func TestCheck(t *testing.T) {
 	}
 	if apps[0].State != "new" || apps[1].State != "ok" || apps[2].State != "unknown" {
 		t.Fatalf("states: %+v", apps)
+	}
+	if apps[0].ReleaseURL != "https://github.com/o/newer/releases/tag/v2.0.0" {
+		t.Fatalf("release url: %+v", apps[0])
 	}
 	if !Available(apps) {
 		t.Fatal("expected an update to be available")

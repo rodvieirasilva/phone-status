@@ -49,6 +49,7 @@ type server struct {
 	ubackAt        time.Time
 	ubackStatus    *uback.Status
 	ubackTag       string
+	ubackTagURL    string
 	ubackTagAt     time.Time
 	ubackTagErr    string
 }
@@ -149,7 +150,9 @@ func (s *server) refreshMail() {
 	if st.Found {
 		switch {
 		case head != "":
-			st.SetUpdate(mail.CompareBuild(st.MbsyncVersion, head, s.app.Now()))
+			u := mail.CompareBuild(st.MbsyncVersion, head, s.app.Now())
+			u.URL = mail.CommitURL(s.cfg.Mail.UpdateRepo, head)
+			st.SetUpdate(u)
 		case headErr != "":
 			st.SetUpdate(mail.Update{State: "unknown", Text: "update check failed: " + headErr, Current: st.MbsyncVersion})
 		}
@@ -208,7 +211,7 @@ func (s *server) ubackView() *uback.Status {
 // uback.update_check_interval (failures included).
 func (s *server) applyUbackUpdate(st *uback.Status) {
 	s.mu.Lock()
-	tag, tagAt, tagErr := s.ubackTag, s.ubackTagAt, s.ubackTagErr
+	tag, tagURL, tagAt, tagErr := s.ubackTag, s.ubackTagURL, s.ubackTagAt, s.ubackTagErr
 	s.mu.Unlock()
 	if time.Since(tagAt) > s.cfg.Uback.UpdateCheckInterval.Value() {
 		ctx, cancel := context.WithTimeout(context.Background(), s.cfg.Update.Timeout.Value())
@@ -217,16 +220,18 @@ func (s *server) applyUbackUpdate(st *uback.Status) {
 		s.mu.Lock()
 		s.ubackTagAt = time.Now()
 		if err != nil {
-			s.ubackTag, s.ubackTagErr = "", err.Error()
+			s.ubackTag, s.ubackTagURL, s.ubackTagErr = "", "", err.Error()
 		} else {
-			s.ubackTag, s.ubackTagErr = rel.Tag, ""
+			s.ubackTag, s.ubackTagURL, s.ubackTagErr = rel.Tag, rel.URL, ""
 		}
-		tag, tagErr = s.ubackTag, s.ubackTagErr
+		tag, tagURL, tagErr = s.ubackTag, s.ubackTagURL, s.ubackTagErr
 		s.mu.Unlock()
 	}
 	switch {
 	case tag != "":
-		st.SetUpdate(uback.CompareVersion(st.Version, tag))
+		u := uback.CompareVersion(st.Version, tag)
+		u.URL = tagURL
+		st.SetUpdate(u)
 	case tagErr != "":
 		st.SetUpdate(uback.Update{State: "unknown", Text: "update check failed: " + tagErr, Current: st.Version})
 	}

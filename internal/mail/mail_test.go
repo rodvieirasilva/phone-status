@@ -210,6 +210,15 @@ func TestRunningSince(t *testing.T) {
 	}
 }
 
+func TestCommitURL(t *testing.T) {
+	if got := CommitURL("o/r", "abc123"); got != "https://github.com/o/r/commit/abc123" {
+		t.Fatalf("commit url: %q", got)
+	}
+	if CommitURL("", "abc") != "" || CommitURL("o/r", "") != "" {
+		t.Fatal("missing parts must yield no URL")
+	}
+}
+
 func TestVersionText(t *testing.T) {
 	cases := map[string]string{
 		"1.5.1-14-g8a1ccdb":  "1.5.1-14 (8a1ccdb)",

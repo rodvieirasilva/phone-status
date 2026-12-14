@@ -29,7 +29,9 @@ func (a *App) mailApplyUpdate(ctx context.Context, cfg config.Config, st *mail.S
 		st.SetUpdate(mail.Update{State: "unknown", Text: "update check failed: " + err.Error(), Current: st.MbsyncVersion})
 		return
 	}
-	st.SetUpdate(mail.CompareBuild(st.MbsyncVersion, head, a.Now()))
+	u := mail.CompareBuild(st.MbsyncVersion, head, a.Now())
+	u.URL = mail.CommitURL(cfg.Mail.UpdateRepo, head)
+	st.SetUpdate(u)
 }
 
 // mailStatus reads the mail backup and, when configured, checks the mbsync

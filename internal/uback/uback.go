@@ -22,6 +22,7 @@ type Update struct {
 	State   string `json:"state"` // ok | available | unknown | disabled
 	Current string `json:"current,omitempty"`
 	Latest  string `json:"latest,omitempty"`
+	URL     string `json:"url,omitempty"`
 	Text    string `json:"text"`
 }
 

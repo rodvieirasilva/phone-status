@@ -31,7 +31,9 @@ func (a *App) ubackApplyUpdate(ctx context.Context, cfg config.Config, st *uback
 		st.SetUpdate(uback.Update{State: "unknown", Text: "update check failed: " + err.Error(), Current: st.Version})
 		return
 	}
-	st.SetUpdate(uback.CompareVersion(st.Version, rel.Tag))
+	u := uback.CompareVersion(st.Version, rel.Tag)
+	u.URL = rel.URL
+	st.SetUpdate(u)
 }
 
 func (a *App) cmdUback(args []string) int {
